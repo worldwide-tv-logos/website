@@ -144,3 +144,25 @@ export interface GuideCountry {
   days: string[]
   channels: Record<string, OnAir>
 }
+
+/** A channel in the light list of a country (/api/countries/<cc>). */
+export interface ChannelRow {
+  id: string
+  name: string
+  alt_names: string[] | null
+  categories: string[] | null
+  closed: string | null
+  /** the logo shown on its card */
+  logo: string | null
+  /** number of logos (channel and editions) */
+  logos: number
+  /** IDs of its editions */
+  feeds: string[]
+}
+
+export interface CountryList {
+  code: string
+  name: string
+  flag: string
+  channels: ChannelRow[]
+}

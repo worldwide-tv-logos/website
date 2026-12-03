@@ -133,6 +133,11 @@ watch(currentRow, (row) => {
 })
 
 const selected = ref<Programme>()
+// the details window (and its code) is loaded the first time a programme is opened
+const detailUsed = ref(false)
+watch(selected, (p) => {
+  if (p) detailUsed.value = true
+})
 const detailOpen = computed({
   get: () => !!selected.value,
   set: (v: boolean) => {
@@ -170,7 +175,7 @@ const detailOpen = computed({
           aria-label="Choose a day"
         />
         <template #content>
-          <UCalendar
+          <LazyUCalendar
             v-model="calendarDay"
             :min-value="firstDay"
             :max-value="lastDay"
@@ -336,7 +341,8 @@ const detailOpen = computed({
     </Transition>
 
     <!-- one programme -->
-    <UModal
+    <LazyUModal
+      v-if="detailUsed"
       v-model:open="detailOpen"
       :title="selected?.title"
       :description="selected ? `${dayLabel(day)} · ${clock(selected.start)} – ${until(selected)} · ${minutes(selected)} min` : undefined"
@@ -380,6 +386,6 @@ const detailOpen = computed({
           </div>
         </div>
       </template>
-    </UModal>
+    </LazyUModal>
   </div>
 </template>

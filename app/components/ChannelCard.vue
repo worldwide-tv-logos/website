@@ -1,12 +1,11 @@
 <script setup lang="ts">
-import type { Channel } from '~/composables/useCatalog'
-import type { OnAir } from '#shared/types'
+import type { ChannelRow, OnAir } from '#shared/types'
 
 // `onAir`: the channel has a TV guide (what is on now when known)
-const props = defineProps<{ channel: Channel, onAir?: OnAir }>()
+const props = defineProps<{ channel: ChannelRow, onAir?: OnAir }>()
 // opens the side panel of the country page, keeping its page and filters
 const route = useRoute()
-const logo = computed(() => cardLogo(props.channel))
+const logo = computed(() => props.channel.logo)
 const editions = computed(() => props.channel.feeds.length)
 </script>
 
@@ -23,7 +22,7 @@ const editions = computed(() => props.channel.feeds.length)
       <span class="relative block aspect-video overflow-hidden rounded-md bg-tile-dark">
         <img
           v-if="logo"
-          :src="logo.url"
+          :src="logo"
           :alt="`${channel.name} logo`"
           loading="lazy"
           class="absolute inset-0 size-full object-contain p-4"

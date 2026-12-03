@@ -4,7 +4,8 @@
 const { data: logos } = useFetch<{ channel: string, url: string }[]>('/api/wall')
 const rows = computed(() => {
   const list = logos.value ?? []
-  return [list.slice(0, 18), list.slice(18, 36), list.slice(36, 54)]
+  const third = Math.ceil(list.length / 3)
+  return [list.slice(0, third), list.slice(third, 2 * third), list.slice(2 * third)]
 })
 </script>
 
@@ -34,6 +35,8 @@ const rows = computed(() => {
             :src="l.url"
             :alt="`${l.channel} logo`"
             loading="lazy"
+            decoding="async"
+            fetchpriority="low"
             class="max-h-10 max-w-full object-contain"
           >
         </NuxtLink>

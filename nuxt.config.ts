@@ -71,6 +71,7 @@ export default defineNuxtConfig({
     '/api/lookup': cdn(600),
     '/api/guides': cdn(900),
     '/api/guides/**': cdn(300),
+    '/api/countries/**': cdn(600),
     '/api/status': cdn(300),
     '/api/wall': cdn(86400)
   },
