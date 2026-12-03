@@ -1,28 +1,43 @@
 # worldwide-tv-website
 
-Website and API of the organisation, on Vercel, under a single domain. It holds no data: it reads what the data
-repositories publish on GitHub Pages.
+Website and API of the organisation, on Vercel, under a single domain: channels and their logos, and the TV guide
+of each channel. It holds no data: it reads what the data repositories publish on GitHub Pages.
 
 | Repository | Publishes |
 |---|---|
-| [database](https://github.com/worldwide-tv-logos/database) | channel registry and logos: `channels.json`, `guides.json`, `logos/<id>.png` |
-| [epg](https://github.com/worldwide-tv-logos/epg) | TV guides: `<country>.xml.gz`, `<channel id>/<YYYY-MM-DD>.json`, `index.json` |
+| [database](https://github.com/worldwide-tv-logos/database) | channel registry and logos: `countries.json`, `countries/<cc>.json`, `search.json`, `channels.json`, `logos.json`, `logos/<id>.png` |
+| [epg](https://github.com/worldwide-tv-logos/epg) | TV guides: `index.json`, `<cc>/<YYYY-MM-DD>.json` and `.xml.gz`, `status.json`, `mapping.json` |
 
-## Routes
+## Pages
+
+| Page | What |
+|---|---|
+| `/` | home: search, logo wall, figures |
+| `/countries`, `/countries/<cc>` | the countries; the channels of one (side panel `?channel=<id>`) and its files to download |
+| `/channels/<id>` | a channel or an edition: logos, IDs, editions, TV guide day by day (now and next) |
+| `/status` | freshness of the registry and of the last pass of the guides, source by source |
+| `/docs/**` | documentation (`content/`, Nuxt Content) |
+| `/sitemap.xml`, `/robots.txt` | for search engines |
+
+## API
 
 | Route | What |
 |---|---|
-| `/` | website: search a channel, its logo and its guide |
-| `/api/channels?q=&country=&limit=` | registry channels by name or alias (exact names first) |
-| `/api/channels/<id>` | one channel and its editions |
-| `/api/lookup?guide=<guide id>&source=` | the channels a TV guide ID belongs to (best score first) |
-| `/api/epg/<id>?date=YYYY-MM-DD` | programmes of a channel for one UTC day (today by default) |
-| `/api/health` | `{"ok": true}` |
-| `/logos/**` | redirected to the logos of `database` on GitHub Pages |
-| `/epg/**` | redirected to the guides of `epg` on GitHub Pages |
+| `/api/channels?q=&country=&limit=` | channels by name, our ID, an iptv-org ID or a guide ID |
+| `/api/channels/<id>` | a channel (or the channel of an edition) with the days of its guide |
+| `/api/channels/<id>/programmes?date=YYYY-MM-DD` | its programmes for one UTC day (today by default) |
+| `/api/lookup?guide=<guide id>&source=` | our channel for a TV guide's channel ID (epg `mapping.json`) |
+| `/api/guides` | the countries with a guide, their days and the file address templates |
+| `/api/status` | what `/status` shows |
+| `/api/health` | `{"ok": true}` when both data repositories answer |
+| `/logos/**`, `/epg/**` | redirected to GitHub Pages |
 
-Heavy files (logos, guides) are never served by Vercel: they are redirected to GitHub Pages. API answers are
-cached (`routeRules` in `nuxt.config.ts`).
+## Freshness
+
+Nothing is rebuilt when the data changes: pages are rendered by the server and cached (incremental static
+regeneration: home and countries 1 hour, channels 15 minutes, status 10 minutes), API answers are cached 5 to 15
+minutes, and each server instance keeps the published files in memory 10 to 60 minutes. A change in database or epg
+is visible within about an hour; heavy files (logos, guides) are never served by Vercel.
 
 ## Development
 
@@ -31,12 +46,23 @@ npm install
 npm run dev          # http://localhost:3000
 npm run typecheck
 npm run build
+node scripts/contract.mjs    # the published files still have the fields the website reads
 ```
 
-Settings (environment variables): `NUXT_REGISTRY_URL` (database on GitHub Pages) and `NUXT_EPG_URL` (epg on
-GitHub Pages); the defaults point at the current GitHub Pages addresses.
+Settings (environment variables): `NUXT_PUBLIC_REGISTRY_URL` and `NUXT_PUBLIC_EPG_URL`; the defaults point at the
+GitHub Pages addresses of database and epg.
+
+## Automation
+
+| Workflow | When | What |
+|---|---|---|
+| `check` | every push and pull request | typecheck and build |
+| `contract` | every day | `scripts/contract.mjs`: the published files and, with the repository variable `SITE_URL`, the live website |
+| `health` | every day | lists what went wrong (`.github/scripts/health.py`), Claude fixes it |
+| `claude` | `@claude` from a maintainer | answers, fixes on a branch |
+| `clock` | always | starts the daily workflows on time (`.github/clock.json`; GitHub drops scheduled runs) |
 
 ## Deployment
 
 Vercel project linked to this repository (framework preset: Nuxt): every push to `main` is deployed, every pull
-request gets a preview.
+request gets a preview. Once deployed, set the repository variable `SITE_URL` to the website address.

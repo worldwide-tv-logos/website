@@ -1,25 +1,84 @@
-// Records published by the data repositories (database: channels.json, guides.json; epg: <id>/<day>.json).
+// Records published by the data repositories. database: countries.json, countries/<cc>.json, search.json, logos.json;
+// epg: index.json, <cc>/<date>.json, status.json, mapping.json.
+
+export interface Country {
+  code: string
+  name: string
+  flag: string
+  channels: number
+  logos: number
+}
+
+export interface Logo {
+  feed: string | null
+  variant: string | null
+  url: string
+  width: number
+  height: number
+  updated: string
+}
+
+export interface Feed {
+  id: string
+  slug: string
+  country: string
+  closed: boolean
+  name: string
+  is_main: boolean
+  format: string | null
+}
 
 export interface Channel {
   id: string
   slug: string
-  name: string
-  country: string
-  status: 'active' | 'closed' | 'merged'
-  parent: string | null
-  website: string | null
   iptv: string | null
-  wikidata: string | null
-  logo: string | null
-  logo_white: string | null
-  logo_from: string | null
-  aliases?: string[]
+  country: string
+  name: string
+  alt_names: string[] | null
+  network: string | null
+  categories: string[] | null
+  website: string | null
+  launched: string | null
+  closed: string | null
+  replaced_by: string | null
+  replaced_by_country: string | null
+  parent?: string | null
+  parent_country?: string | null
+  feeds: Feed[]
+  logos: Logo[]
 }
 
-export interface GuideCandidate {
+export interface CountryData {
+  code: string
+  name: string
+  flag: string
+  channels: Channel[]
+}
+
+/** [id, name, country code, number of logos, other IDs: iptv-org, Wikidata, TV guides, editions] */
+export type SearchRow = [string, string, string, number, string?]
+
+/** One record of logos.json. */
+export interface ApiLogo {
   channel: string
-  score: number
-  how: string
+  slug: string | null
+  iptv: string | null
+  parent: string | null
+  variant: string | null
+  url: string
+  width: number
+  height: number
+  country: string
+  updated: string
+}
+
+/** epg index.json */
+export interface GuideIndex {
+  generated: string
+  files: { xmltv: string, json: string }
+  days: string[]
+  countries: Record<string, { days: string[], channels: number }>
+  channels: Record<string, { country: string, name: string, source: string, days: string[] }>
 }
 
 export interface Programme {
@@ -33,8 +92,42 @@ export interface Programme {
   icon?: string
 }
 
-export interface ChannelDay {
+/** epg <cc>/<date>.json */
+export interface GuideDay {
+  country: string
+  date: string
+  channels: { id: string, name: string, logo: string | null, programmes: Programme[] }[]
+}
+
+/** epg status.json */
+export interface GuideStatus {
+  generated: string
+  sources: Record<string, { ok: boolean, provider: string, channels?: number, mapped?: number, chosen?: number,
+    error?: string }>
+  consistency?: { compared: number, disagreements: unknown[] }
+}
+
+/** epg mapping.json: per guide feed, guide ID -> [our channel ID, how it was matched] */
+export interface GuideMapping {
+  generated: string
+  feeds: Record<string, { mapped: Record<string, [string, string]>, unmapped: Record<string, string>,
+    closed?: Record<string, unknown> }>
+}
+
+/** Answer of /api/channels/<id> */
+export interface ChannelAnswer {
+  channel: Channel
+  /** the edition asked for, when the ID is an edition's */
+  feed: Feed | null
+  country: { code: string, name: string, flag: string }
+  guide: { days: string[], source: string } | null
+}
+
+/** Answer of /api/channels/<id>/programmes */
+export interface ProgrammesAnswer {
   channel: string
   date: string
+  days: string[]
+  source: string
   programmes: Programme[]
 }
