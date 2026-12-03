@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import { refDebounced } from '@vueuse/core'
+import type { ContentNavigationItem } from '@nuxt/content'
 
 const { seo } = useAppConfig()
 
-const { data: navigation } = await useAsyncData('navigation', () => queryCollectionNavigation('docs'))
-const { data: files } = useLazyAsyncData('search', () => queryCollectionSearchSections('docs'), {
-  server: false
-})
+// the docs are read by the server (/api/content/*): the browser never loads the database engine of Nuxt Content
+const { data: navigation } = await useFetch<ContentNavigationItem[]>('/api/content/navigation', { key: 'navigation' })
 
 useSeoMeta({
   titleTemplate: (t?: string) => t ? `${t} | ${seo?.siteName}` : seo?.siteName,
@@ -20,6 +19,13 @@ provide('navigation', navigation)
 // type), docs from Nuxt Content. When channels are found they come first: the search component would list the docs
 // before them, so the docs are left out then
 const searchTerm = ref('')
+const { open } = useContentSearch()
+const { data: files, execute: loadDocs, status: docsStatus } = useFetch('/api/content/search', {
+  key: 'docs-search', server: false, immediate: false
+})
+watch(open, (value) => {
+  if (value && docsStatus.value === 'idle') loadDocs()
+})
 const term = refDebounced(computed(() => searchTerm.value.trim()), 200)
 type Hit = { id: string, name: string, country: string, logo: string | null }
 const found = ref<Hit[]>([])

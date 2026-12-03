@@ -1,17 +1,15 @@
 <script setup lang="ts">
 import { watchDebounced } from '@vueuse/core'
-import type { Channel, Country, CountryData } from '~/composables/useCatalog'
-import type { GuideCountry } from '#shared/types'
+import type { ChannelAnswer, ChannelRow, CountryList, GuideCountry } from '#shared/types'
 
 const PER_PAGE = 48
 
 const route = useRoute()
 const cc = computed(() => String(route.params.cc).toLowerCase())
 
-// name of the country in the static page (from the list), then its channels in the browser
-const { data: countries } = useDataFile<Country[]>('registry', 'countries.json')
-const { data, status, error } = useDataFile<CountryData>('registry', () => `countries/${cc.value}.json`)
-const name = computed(() => data.value?.name || countries.value?.find(c => c.code === cc.value)?.name || cc.value.toUpperCase())
+// the channels of the country, light (what the grid shows); the details of a channel are loaded when it is opened
+const { data, status, error } = useFetch<CountryList>(() => `/api/countries/${cc.value}`)
+const name = computed(() => data.value?.name || cc.value.toUpperCase())
 
 useSeoMeta({
   title: () => name.value,
@@ -51,31 +49,42 @@ const page = computed({
 
 // channels with a TV guide and what is on now (loaded in the browser: "now" changes all the time)
 const { data: guides } = useFetch<GuideCountry>(() => `/api/guides/${cc.value}`, { server: false, lazy: true })
-function guideOf(c: Channel) {
+function guideOf(c: ChannelRow) {
   const g = guides.value?.channels
   if (!g) return undefined
-  return g[c.id] ?? c.feeds.map(f => g[f.id]).find(Boolean)
+  return g[c.id] ?? c.feeds.map(f => g[f]).find(Boolean)
 }
 
 const onAir = computed(() => (data.value?.channels ?? []).filter(c => !c.closed))
-const withLogo = computed(() => onAir.value.filter(c => c.logos.length).length)
+const withLogo = computed(() => onAir.value.filter(c => c.logos).length)
 const share = computed(() => onAir.value.length ? Math.round(100 * withLogo.value / onAir.value.length) : 0)
 const allCategories = computed(() => [...new Set((data.value?.channels ?? []).flatMap(c => c.categories ?? []))].sort())
 
 const list = computed(() => {
   const f = fold(filter.value)
-  return (data.value?.channels ?? []).filter(c => (closed.value || !c.closed || c.logos.length)
-    && (mode.value === 'all' || (mode.value === 'logo' ? c.logos.length
-      : mode.value === 'guide' ? guideOf(c) : !c.logos.length))
+  return (data.value?.channels ?? []).filter(c => (closed.value || !c.closed || c.logos)
+    && (mode.value === 'all' || (mode.value === 'logo' ? c.logos
+      : mode.value === 'guide' ? guideOf(c) : !c.logos))
     && (!categories.value.length || (c.categories ?? []).some(x => categories.value.includes(x)))
     && (!f || fold(c.name).includes(f) || c.id.toLowerCase().includes(f) || (c.alt_names || []).some(a => fold(a).includes(f))))
-    .sort((a, b) => Number(b.logos.length > 0) - Number(a.logos.length > 0)) // stable: by name within each group
+    .sort((a, b) => Number(b.logos > 0) - Number(a.logos > 0)) // stable: by name within each group
 })
 const pageItems = computed(() => list.value.slice((page.value - 1) * PER_PAGE, page.value * PER_PAGE))
 
 // channel opened in the side panel: ?channel=<id>
 const selectedId = computed(() => typeof route.query.channel === 'string' ? route.query.channel : null)
-const selected = computed(() => selectedId.value ? data.value?.channels.find(c => c.id === selectedId.value) : undefined)
+// its details, loaded when it is opened (kept for the next opening)
+const details = ref<Record<string, ChannelAnswer>>({})
+watch(selectedId, async (id) => {
+  if (!id || details.value[id]) return
+  try {
+    details.value = { ...details.value, [id]: await $fetch<ChannelAnswer>(`/api/channels/${id}`) }
+  } catch {
+    // the panel says the channel was not found
+  }
+}, { immediate: true })
+const selected = computed(() => selectedId.value ? details.value[selectedId.value]?.channel : undefined)
+const selectedRow = computed(() => data.value?.channels.find(c => c.id === selectedId.value))
 const panelOpen = computed({
   get: () => !!selectedId.value,
   set: (v: boolean) => {
@@ -84,6 +93,11 @@ const panelOpen = computed({
 })
 // the previous and next channels of the list, from the panel
 const selectedIndex = computed(() => list.value.findIndex(c => c.id === selectedId.value))
+// the panel (and its code) is loaded the first time a channel is opened
+const panelUsed = ref(!!selectedId.value)
+watch(selectedId, (id) => {
+  if (id) panelUsed.value = true
+})
 const filtersOpen = ref(false)
 const modes = computed(() => [
   { label: 'All', value: 'all' },
@@ -279,11 +293,12 @@ function step(by: number) {
       </UPageBody>
     </UContainer>
 
-    <ChannelQuick
+    <LazyChannelQuick
+      v-if="panelUsed"
       v-model:open="panelOpen"
       :channel="selected"
       :country="name"
-      :on-air="selected ? guideOf(selected) : undefined"
+      :on-air="selectedRow ? guideOf(selectedRow) : undefined"
       :has-previous="selectedIndex > 0"
       :has-next="selectedIndex >= 0 && selectedIndex < list.length - 1"
       @step="step"

@@ -60,6 +60,7 @@ GitHub Pages addresses of database and epg.
 | `contract` | every day | `scripts/contract.mjs`: the published files and, with the repository variable `SITE_URL`, the live website |
 | `health` | every day | lists what went wrong (`.github/scripts/health.py`), Claude fixes it |
 | `claude` | `@claude` from a maintainer | answers, fixes on a branch |
+| `warm` | after each production deployment | `scripts/warm.mjs`: asks once for every main page, the deployment having emptied the page cache |
 | `clock` | always | starts the daily workflows on time (`.github/clock.json`; GitHub drops scheduled runs) |
 
 ## Deployment

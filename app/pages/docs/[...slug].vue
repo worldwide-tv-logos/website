@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { ContentNavigationItem } from '@nuxt/content'
+import type { ContentNavigationItem, DocsCollectionItem } from '@nuxt/content'
 import { findPageHeadline } from '@nuxt/content/utils'
 import { withoutTrailingSlash } from 'ufo'
 
@@ -12,16 +12,16 @@ const { toc } = useAppConfig()
 const navigation = inject<Ref<ContentNavigationItem[]>>('navigation')
 const routePath = computed(() => withoutTrailingSlash(route.path))
 
-const { data: page } = await useAsyncData(routePath.value, () => queryCollection('docs').path(routePath.value).first())
-if (!page.value) {
+// read by the server: the browser never loads the database engine of Nuxt Content
+const { data } = await useFetch<{ page: DocsCollectionItem, surround: ContentNavigationItem[] }>('/api/content/page', {
+  query: { path: routePath }, key: `docs:${routePath.value}`
+})
+if (!data.value?.page) {
   throw createError({ statusCode: 404, statusMessage: 'Page not found', fatal: true })
 }
-
-const { data: surround } = await useAsyncData(`${routePath.value}-surround`, () => {
-  return queryCollectionItemSurroundings('docs', routePath.value, {
-    fields: ['description']
-  })
-})
+const page = computed(() => data.value!.page)
+// the pages before and after (the shape UContentSurround takes)
+const surround = computed(() => data.value?.surround as never)
 
 const title = page.value.seo?.title || page.value.title
 const description = page.value.seo?.description || page.value.description
@@ -70,7 +70,7 @@ const links = computed(() => [
         :value="page"
       />
 
-      <USeparator v-if="surround?.length" />
+      <USeparator v-if="data?.surround?.length" />
 
       <UContentSurround :surround="surround" />
     </UPageBody>

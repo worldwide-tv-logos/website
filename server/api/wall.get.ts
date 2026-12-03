@@ -6,7 +6,7 @@ function hash(s: string): number {
   return h >>> 0
 }
 
-// 54 wide logos of channels from all countries for the wall of the home page (the white version when there is one),
+// 36 wide logos of channels from all countries for the wall of the home page (the white version when there is one),
 // a fixed mix: logos.json is too large for the browser.
 export default defineEventHandler(async () => {
   const logos = await registryFile<ApiLogo[]>('logos.json', 60)
@@ -19,6 +19,6 @@ export default defineEventHandler(async () => {
   return [...byChannel.values()]
     .filter(l => l.width / l.height >= 1.2)
     .sort((a, b) => hash(a.channel) - hash(b.channel))
-    .slice(0, 54)
+    .slice(0, 36)
     .map(l => ({ channel: l.channel, url: l.url }))
 })

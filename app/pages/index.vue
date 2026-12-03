@@ -1,11 +1,13 @@
 <script setup lang="ts">
+import type { HomeCollectionItem } from '@nuxt/content'
 import type { Country } from '~/composables/useCatalog'
 
 useSeoMeta({ title: '' })
 
 const { open } = useContentSearch()
 const { data: countries } = useDataFile<Country[]>('registry', 'countries.json')
-const { data: snippet } = await useAsyncData('home-api', () => queryCollection('home').path('/home/api').first())
+const { data: home } = await useFetch<{ page: HomeCollectionItem }>('/api/content/page', { query: { collection: 'home', path: '/home/api' }, key: 'home-api' })
+const snippet = computed(() => home.value?.page)
 
 const total = computed(() => {
   const list = countries.value ?? []
