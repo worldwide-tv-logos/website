@@ -6,6 +6,11 @@
 const registryUrl = process.env.NUXT_PUBLIC_REGISTRY_URL || 'https://worldwide-tv-logos.github.io/database'
 const epgUrl = process.env.NUXT_PUBLIC_EPG_URL || 'https://worldwide-tv-logos.github.io/epg'
 
+/** Route rule of an API answer kept `seconds` by the CDN, then served stale while it is fetched again. */
+function cdn(seconds: number) {
+  return { headers: { 'cache-control': `public, max-age=0, s-maxage=${seconds}, stale-while-revalidate=${seconds}` } }
+}
+
 export default defineNuxtConfig({
   modules: ['@nuxt/ui', '@nuxt/content'],
 
@@ -57,12 +62,15 @@ export default defineNuxtConfig({
     '/status': { isr: 600 },
     '/logos/**': { redirect: { to: `${registryUrl}/logos/**`, statusCode: 302 } },
     '/epg/**': { redirect: { to: `${epgUrl}/**`, statusCode: 302 } },
+    // API answers: cached by the CDN with their query (`date`, `q`...). Not `cache`/`isr`: on Vercel these make the
+    // route an ISR function, which drops the query
     '/api/**': { cors: true },
-    '/api/channels/**': { cache: { maxAge: 600, swr: true } },
-    '/api/lookup': { cache: { maxAge: 600, swr: true } },
-    '/api/guides/**': { cache: { maxAge: 900, swr: true } },
-    '/api/status': { cache: { maxAge: 300, swr: true } },
-    '/api/wall': { cache: { maxAge: 86400, swr: true } }
+    '/api/channels': cdn(600),
+    '/api/channels/**': cdn(600),
+    '/api/lookup': cdn(600),
+    '/api/guides': cdn(900),
+    '/api/status': cdn(300),
+    '/api/wall': cdn(86400)
   },
 
   compatibilityDate: '2026-06-30'
