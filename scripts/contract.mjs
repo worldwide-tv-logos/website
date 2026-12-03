@@ -92,6 +92,18 @@ if (SITE) {
     ...(frChannel ? [`/channels/${frChannel}`, `/api/channels/${frChannel}`] : [])]) {
     await step(`website ${path}`, () => get(`${SITE}${path}`, false))
   }
+  // the query reaches the API (a cache rule of the host could drop it)
+  await step('website API query', async () => {
+    const found = await get(`${SITE}/api/channels?q=france`)
+    check(found.channels?.length > 0, 'website /api/channels?q=france: no channel')
+    const index = await get(`${EPG}/index.json`)
+    const [id, ch] = Object.entries(index.channels).find(([, c]) => c.days.length > 1) ?? []
+    if (id) {
+      const day = ch.days[0]
+      const answer = await get(`${SITE}/api/channels/${id}/programmes?date=${day}`)
+      check(answer.date === day, `website /api/channels/${id}/programmes?date=${day} answers ${answer.date}`)
+    }
+  })
 }
 
 if (errors.length) {
