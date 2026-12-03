@@ -1,0 +1,4 @@
+[
+  {"workflow": "contract.yml", "daily": "06:30"},
+  {"workflow": "health.yml", "daily": "08:30"}
+]

@@ -1,0 +1,22 @@
+name: contract
+# Every day: the files published by database and epg still have the fields the website reads, and the live website
+# answers (scripts/contract.mjs; SITE_URL is the repository variable of the website address, empty before it is
+# deployed). A failure is listed by the health check the same morning and fixed by Claude.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '30 6 * * *'
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: node scripts/contract.mjs
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
