@@ -29,6 +29,14 @@ const dayItems = computed(() => props.days.map(d => ({
     : new Date(`${d}T12:00:00Z`).toLocaleDateString('en', { weekday: 'short', day: 'numeric', month: 'short' })
 })))
 
+// images of the guides: some given in http, served in https too (a secure page loads no http image); one that fails
+// is hidden
+const broken = ref(new Set<string>())
+function image(p: Programme): string | undefined {
+  const url = p.icon?.replace(/^http:/, 'https:')
+  return url && !broken.value.has(url) ? url : undefined
+}
+
 function time(iso: string): string {
   return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 }
@@ -58,7 +66,18 @@ const next = computed(() => current.value >= 0 ? programmes.value[current.value 
       v-if="onNow"
       class="grid gap-3 sm:grid-cols-2"
     >
-      <UCard variant="subtle">
+      <UCard
+        variant="subtle"
+        :ui="{ body: 'flex gap-4' }"
+      >
+        <img
+          v-if="image(onNow)"
+          :src="image(onNow)"
+          alt=""
+          class="aspect-video w-32 shrink-0 rounded-md object-cover"
+          @error="broken.add(image(onNow)!)"
+        >
+        <div class="min-w-0">
         <p class="text-xs font-medium uppercase text-primary">
           On now · {{ time(onNow.start) }}
         </p>
@@ -71,6 +90,7 @@ const next = computed(() => current.value >= 0 ? programmes.value[current.value 
         >
           {{ onNow.subtitle }}
         </p>
+        </div>
       </UCard>
       <UCard
         v-if="next"
@@ -125,6 +145,15 @@ const next = computed(() => current.value >= 0 ? programmes.value[current.value 
         <span class="w-24 shrink-0 font-mono text-sm text-muted">
           {{ time(p.start) }}<template v-if="p.stop"> – {{ time(p.stop) }}</template>
         </span>
+        <img
+          v-if="image(p)"
+          :src="image(p)"
+          alt=""
+          loading="lazy"
+          decoding="async"
+          class="hidden aspect-video w-28 shrink-0 rounded-md bg-elevated object-cover sm:block"
+          @error="broken.add(image(p)!)"
+        >
         <div class="min-w-0 flex-1">
           <p class="font-medium text-highlighted">
             {{ p.title }}
