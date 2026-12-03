@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import type { Country } from '~/composables/useCatalog'
 
-const props = defineProps<{ country: Country }>()
+// `guide`: number of channels with a TV guide
+const props = defineProps<{ country: Country, guide?: number }>()
 const share = computed(() => props.country.channels ? Math.round(100 * props.country.logos / props.country.channels) : 0)
 </script>
 
@@ -30,7 +31,10 @@ const share = computed(() => props.country.channels ? Math.round(100 * props.cou
           size="xs"
           :ui="{ indicator: 'bg-gradient-brand' }"
         />
-        <span class="mt-2 block text-xs text-muted">{{ country.logos.toLocaleString('en') }} of {{ country.channels.toLocaleString('en') }} channels</span>
+        <span class="mt-2 block text-xs text-muted">{{ country.logos.toLocaleString('en') }} of {{ country.channels.toLocaleString('en') }} channels<template v-if="guide"> · <UIcon
+          name="i-lucide-calendar-clock"
+          class="size-3 align-[-1px]"
+        /> {{ guide.toLocaleString('en') }} with a guide</template></span>
       </span>
     </template>
   </UPageCard>

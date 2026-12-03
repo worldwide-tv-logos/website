@@ -57,8 +57,9 @@ export default defineNuxtConfig({
     // guides every 6 hours)
     '/': { isr: 3600 },
     '/countries': { isr: 3600 },
-    '/countries/**': { isr: 3600 },
-    '/channels/**': { isr: 900 },
+    // the state of these pages is in their query (page, filters, day): each one is rendered and cached on its own
+    '/countries/**': { isr: { expiration: 3600, allowQuery: ['page', 'q', 'mode', 'cat', 'closed'] } },
+    '/channels/**': { isr: { expiration: 900, allowQuery: ['date'] } },
     '/status': { isr: 600 },
     '/logos/**': { redirect: { to: `${registryUrl}/logos/**`, statusCode: 302 } },
     '/epg/**': { redirect: { to: `${epgUrl}/**`, statusCode: 302 } },
@@ -69,8 +70,18 @@ export default defineNuxtConfig({
     '/api/channels/**': cdn(600),
     '/api/lookup': cdn(600),
     '/api/guides': cdn(900),
+    '/api/guides/**': cdn(300),
     '/api/status': cdn(300),
     '/api/wall': cdn(86400)
+  },
+
+  experimental: {
+    // the data of a page stays in the page: no _payload.json fetched (and rendered by the server) at each change of
+    // the query (page, filters, day), which made these changes wait up to a second and a half
+    payloadExtraction: false,
+    // links are prefetched when hovered or focused, not when visible: a country page shows 48 channel links, each
+    // one a page render of the server
+    defaults: { nuxtLink: { prefetchOn: { interaction: true, visibility: false } } }
   },
 
   compatibilityDate: '2026-06-30'

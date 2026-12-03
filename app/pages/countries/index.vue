@@ -4,6 +4,7 @@ import type { Country } from '~/composables/useCatalog'
 useSeoMeta({ title: 'Countries', description: 'TV channel logos by country.' })
 
 const { data: countries, status, error } = useDataFile<Country[]>('registry', 'countries.json')
+const { data: guides } = useFetch<{ countries: Record<string, { channels: number }> }>('/api/guides', { lazy: true })
 const filter = ref('')
 const mode = ref<'logos' | 'all'>('logos')
 
@@ -54,6 +55,7 @@ const list = computed(() => {
             v-for="c in list"
             :key="c.code"
             :country="c"
+            :guide="guides?.countries[c.code]?.channels"
           />
           <p
             v-if="!list.length"

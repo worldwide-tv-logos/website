@@ -131,3 +131,16 @@ export interface ProgrammesAnswer {
   source: string
   programmes: Programme[]
 }
+
+/** What is on a channel now and next (from today's guide). */
+export interface OnAir {
+  now?: { title: string, start: string, stop?: string }
+  next?: { title: string, start: string }
+}
+
+/** Answer of /api/guides/<cc>: the channels of a country with a TV guide. */
+export interface GuideCountry {
+  country: string
+  days: string[]
+  channels: Record<string, OnAir>
+}
