@@ -24,7 +24,10 @@ const shown = computed(() => own.value ? darkLogo(props.channel, props.feed.id) 
     </div>
     <div class="min-w-0 flex-1">
       <div class="truncate font-medium text-highlighted">
-        {{ feed.name }}
+        <ULink
+          :to="channelPage(feed.id)"
+          class="hover:underline"
+        >{{ feed.name }}</ULink>
         <UBadge
           v-if="!own && shown"
           color="neutral"

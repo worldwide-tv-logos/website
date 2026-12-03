@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import type { Country, CountryData } from '~/composables/useCatalog'
+import { watchDebounced } from '@vueuse/core'
+import type { Channel, Country, CountryData } from '~/composables/useCatalog'
+import type { GuideCountry } from '#shared/types'
 
 const PER_PAGE = 48
 
 const route = useRoute()
-const router = useRouter()
 const cc = computed(() => String(route.params.cc).toLowerCase())
 
 // name of the country in the static page (from the list), then its channels in the browser
@@ -17,14 +18,44 @@ useSeoMeta({
   description: () => `TV channel logos of ${name.value}.`
 })
 
-const filter = ref('')
-const mode = ref<'all' | 'logo' | 'missing'>('all')
-const categories = ref<string[]>([])
-const closed = ref(false)
-const page = ref(1)
-watch([filter, mode, categories, closed], () => {
-  page.value = 1
+// page, filters and opened channel are in the address (?page=4&q=bein&mode=logo&cat=sports&closed=1&channel=<id>):
+// coming back from a channel page, reloading or sharing gives the same view
+const state = useQueryState()
+const MODES = ['all', 'logo', 'missing', 'guide'] as const
+type Mode = typeof MODES[number]
+const filter = ref(state.get('q'))
+watchDebounced(filter, v => state.set({ q: v.trim() || undefined, page: undefined }), { debounce: 300 })
+watch(() => state.get('q'), (v) => {
+  if (v !== filter.value.trim()) filter.value = v
 })
+const mode = computed<Mode>({
+  get: () => (MODES as readonly string[]).includes(state.get('mode')) ? state.get('mode') as Mode : 'all',
+  set: v => state.set({ mode: v === 'all' ? undefined : v, page: undefined })
+})
+const categories = computed<string[]>({
+  get: () => state.get('cat') ? state.get('cat').split(',') : [],
+  set: v => state.set({ cat: v.join(',') || undefined, page: undefined })
+})
+const closed = computed({
+  get: () => state.get('closed') === '1',
+  set: (v: boolean) => state.set({ closed: v ? '1' : undefined, page: undefined })
+})
+const grid = useTemplateRef<HTMLElement>('grid')
+const page = computed({
+  get: () => Math.max(1, Number(state.get('page')) || 1),
+  set: (v: number) => {
+    state.set({ page: v > 1 ? String(v) : undefined })
+    grid.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+})
+
+// channels with a TV guide and what is on now (loaded in the browser: "now" changes all the time)
+const { data: guides } = useFetch<GuideCountry>(() => `/api/guides/${cc.value}`, { server: false, lazy: true })
+function guideOf(c: Channel) {
+  const g = guides.value?.channels
+  if (!g) return undefined
+  return g[c.id] ?? c.feeds.map(f => g[f.id]).find(Boolean)
+}
 
 const onAir = computed(() => (data.value?.channels ?? []).filter(c => !c.closed))
 const withLogo = computed(() => onAir.value.filter(c => c.logos.length).length)
@@ -34,7 +65,8 @@ const allCategories = computed(() => [...new Set((data.value?.channels ?? []).fl
 const list = computed(() => {
   const f = fold(filter.value)
   return (data.value?.channels ?? []).filter(c => (closed.value || !c.closed || c.logos.length)
-    && (mode.value === 'all' || (mode.value === 'logo' ? c.logos.length : !c.logos.length))
+    && (mode.value === 'all' || (mode.value === 'logo' ? c.logos.length
+      : mode.value === 'guide' ? guideOf(c) : !c.logos.length))
     && (!categories.value.length || (c.categories ?? []).some(x => categories.value.includes(x)))
     && (!f || fold(c.name).includes(f) || c.id.toLowerCase().includes(f) || (c.alt_names || []).some(a => fold(a).includes(f))))
     .sort((a, b) => Number(b.logos.length > 0) - Number(a.logos.length > 0)) // stable: by name within each group
@@ -47,9 +79,24 @@ const selected = computed(() => selectedId.value ? data.value?.channels.find(c =
 const panelOpen = computed({
   get: () => !!selectedId.value,
   set: (v: boolean) => {
-    if (!v) router.replace({ query: {} })
+    if (!v) state.set({ channel: undefined })
   }
 })
+// the previous and next channels of the list, from the panel
+const selectedIndex = computed(() => list.value.findIndex(c => c.id === selectedId.value))
+const filtersOpen = ref(false)
+const modes = computed(() => [
+  { label: 'All', value: 'all' },
+  { label: 'With logo', value: 'logo' },
+  { label: 'Missing logo', value: 'missing' },
+  ...(guides.value && Object.keys(guides.value.channels).length
+    ? [{ label: 'With TV guide', value: 'guide', icon: 'i-lucide-calendar-clock' }]
+    : [])
+])
+function step(by: number) {
+  const c = list.value[selectedIndex.value + by]
+  if (c) state.set({ channel: c.id })
+}
 </script>
 
 <template>
@@ -91,47 +138,88 @@ const panelOpen = computed({
       </UPageHeader>
 
       <UPageBody>
-        <div class="flex flex-wrap items-center gap-3 rounded-xl border border-default bg-elevated/40 p-3 backdrop-blur">
-          <UInput
-            v-model="filter"
-            icon="i-lucide-search"
-            placeholder="Filter by name or ID"
-            aria-label="Filter channels"
-            class="w-full sm:w-72"
-          >
-            <template
-              v-if="filter"
-              #trailing
+        <div class="space-y-3 rounded-xl border border-default bg-elevated/40 p-3 backdrop-blur">
+          <div class="flex flex-wrap items-center gap-3">
+            <UInput
+              v-model="filter"
+              icon="i-lucide-search"
+              placeholder="Filter by name or ID"
+              aria-label="Filter channels"
+              class="min-w-0 flex-1 sm:w-72 sm:flex-none"
             >
-              <UButton
-                icon="i-lucide-x"
-                color="neutral"
-                variant="link"
-                size="xs"
-                aria-label="Clear"
-                @click="filter = ''"
-              />
-            </template>
-          </UInput>
-          <UTabs
-            v-model="mode"
-            :items="[{ label: 'All', value: 'all' }, { label: 'With logo', value: 'logo' }, { label: 'Missing', value: 'missing' }]"
-            :content="false"
-            size="sm"
-          />
-          <USelectMenu
-            v-model="categories"
-            :items="allCategories"
-            multiple
-            placeholder="Categories"
-            icon="i-lucide-tags"
-            class="w-full sm:w-52"
-          />
-          <USwitch
-            v-model="closed"
-            label="Closed channels"
-            class="sm:ms-auto"
-          />
+              <template
+                v-if="filter"
+                #trailing
+              >
+                <UButton
+                  icon="i-lucide-x"
+                  color="neutral"
+                  variant="link"
+                  size="xs"
+                  aria-label="Clear"
+                  @click="filter = ''"
+                />
+              </template>
+            </UInput>
+            <!-- phone: categories and closed channels in a drawer -->
+            <div class="sm:hidden">
+            <UDrawer
+              v-model:open="filtersOpen"
+              title="Filters"
+            >
+              <UChip
+                :show="categories.length > 0 || closed"
+                :text="categories.length + Number(closed)"
+                size="xl"
+              >
+                <UButton
+                  icon="i-lucide-sliders-horizontal"
+                  label="Filters"
+                  color="neutral"
+                  variant="outline"
+                />
+              </UChip>
+              <template #body>
+                <div class="space-y-4 pb-4">
+                  <USelectMenu
+                    v-model="categories"
+                    :items="allCategories"
+                    multiple
+                    placeholder="Categories"
+                    icon="i-lucide-tags"
+                    class="w-full"
+                  />
+                  <USwitch
+                    v-model="closed"
+                    label="Closed channels"
+                  />
+                </div>
+              </template>
+            </UDrawer>
+            </div>
+            <USelectMenu
+              v-model="categories"
+              :items="allCategories"
+              multiple
+              placeholder="Categories"
+              icon="i-lucide-tags"
+              class="hidden w-52 sm:flex"
+            />
+            <USwitch
+              v-model="closed"
+              label="Closed channels"
+              class="hidden sm:ms-auto sm:flex"
+            />
+          </div>
+          <div class="-mx-1 overflow-x-auto px-1">
+            <UTabs
+              v-model="mode"
+              :items="modes"
+              :content="false"
+              size="sm"
+              class="w-max"
+            />
+          </div>
         </div>
 
         <UAlert
@@ -142,14 +230,19 @@ const panelOpen = computed({
           :actions="[{ label: 'All countries', to: '/countries', color: 'neutral', variant: 'outline' }]"
         />
         <template v-else-if="status === 'success' && data">
-          <p class="text-sm text-muted">
-            {{ list.length }} channel{{ list.length === 1 ? '' : 's' }}
+          <p
+            ref="grid"
+            class="scroll-mt-24 text-sm text-muted"
+          >
+            {{ list.length }} channel{{ list.length === 1 ? '' : 's' }}<template v-if="list.length > PER_PAGE">
+              · page {{ page }} of {{ Math.ceil(list.length / PER_PAGE) }}</template>
           </p>
-          <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
+          <div class="grid grid-cols-2 gap-3 *:min-w-0 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
             <ChannelCard
               v-for="c in pageItems"
               :key="c.id"
               :channel="c"
+              :on-air="guideOf(c)"
             />
           </div>
           <UEmpty
@@ -167,12 +260,13 @@ const panelOpen = computed({
               :total="list.length"
               :items-per-page="PER_PAGE"
               show-edges
+              :sibling-count="1"
             />
           </div>
         </template>
         <div
           v-else
-          class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6"
+          class="grid grid-cols-2 gap-3 *:min-w-0 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6"
         >
           <USkeleton
             v-for="i in 18"
@@ -185,27 +279,14 @@ const panelOpen = computed({
       </UPageBody>
     </UContainer>
 
-    <USlideover
+    <ChannelQuick
       v-model:open="panelOpen"
-      :title="selected?.name || selectedId || ''"
-      :description="selected ? `${name} · ${selected.feeds.length} edition${selected.feeds.length === 1 ? '' : 's'}` : undefined"
-      :ui="{ content: 'max-w-2xl' }"
-    >
-      <template #body>
-        <ChannelPanel
-          v-if="selected"
-          :channel="selected"
-        />
-        <UEmpty
-          v-else-if="data"
-          icon="i-lucide-tv"
-          :title="`Channel ${selectedId} not found in ${name}`"
-        />
-        <USkeleton
-          v-else
-          class="h-64"
-        />
-      </template>
-    </USlideover>
+      :channel="selected"
+      :country="name"
+      :on-air="selected ? guideOf(selected) : undefined"
+      :has-previous="selectedIndex > 0"
+      :has-next="selectedIndex >= 0 && selectedIndex < list.length - 1"
+      @step="step"
+    />
   </div>
 </template>

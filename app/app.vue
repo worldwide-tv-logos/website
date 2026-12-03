@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { SearchRow } from '~/composables/useCatalog'
+import { refDebounced } from '@vueuse/core'
 
 const { seo } = useAppConfig()
 
@@ -16,33 +16,47 @@ useSeoMeta({
 
 provide('navigation', navigation)
 
-// one search (⌘K) for the channels and the documentation; the channel index is loaded when the search opens
+// one search (⌘K) for the channels and the documentation: channels by name or any of their IDs from the API (as you
+// type), docs from Nuxt Content. When channels are found they come first: the search component would list the docs
+// before them, so the docs are left out then
 const searchTerm = ref('')
-const { open } = useContentSearch()
-const { data: index, status, execute } = useDataFile<SearchRow[]>('registry', 'search.json', { immediate: false, server: false })
-watch(open, (value) => {
-  if (value && status.value === 'idle') execute()
+const term = refDebounced(computed(() => searchTerm.value.trim()), 200)
+type Hit = { id: string, name: string, country: string, logo: string | null }
+const found = ref<Hit[]>([])
+const status = ref<'idle' | 'pending'>('idle')
+watch(term, async (q) => {
+  if (q.length < 2) {
+    found.value = []
+    return
+  }
+  status.value = 'pending'
+  try {
+    const answer = await $fetch<{ channels: Hit[] }>('/api/channels', { query: { q, limit: 12 } })
+    if (q === term.value) found.value = answer.channels
+  } catch {
+    found.value = []
+  } finally {
+    if (q === term.value) status.value = 'idle'
+  }
 })
-// an ID (ours, iptv-org, a TV guide's: no space, a `.`, `_` or `@`) found in the channels: the docs are left out, the
-// search component listing them before the channels
-const idHits = computed(() => /^\S+[._@]\S+$/.test(searchTerm.value.trim()) && searchChannels(index.value, searchTerm.value).length > 0)
-const groups = computed(() => {
-  const hits = searchChannels(index.value, searchTerm.value)
-  return hits.length
-    ? [{
-        id: 'channels',
-        label: 'Channels',
-        ignoreFilter: true,
-        items: hits.map(([id, name, cc, n]) => ({
-          label: name,
-          suffix: id,
-          to: channelPage(id),
-          avatar: { src: flagUrl(cc), alt: cc.toUpperCase(), size: 'xs' as const },
-          chip: n ? { color: 'success' as const, size: 'sm' as const } : undefined
-        }))
-      }]
-    : []
-})
+const hits = computed(() => term.value.length >= 2 ? found.value : [])
+const groups = computed(() => hits.value.length
+  ? [{
+      id: 'channels',
+      label: 'Channels',
+      ignoreFilter: true,
+      items: hits.value.map(c => ({
+        label: c.name,
+        suffix: `${c.country.toUpperCase()} · ${c.id}`,
+        to: channelPage(c.id),
+        // the logo (made for light backgrounds) on a light tile, else the flag of the country
+        avatar: c.logo
+          ? { src: c.logo, alt: c.name, size: 'md' as const,
+              ui: { root: 'rounded-md bg-white', image: 'object-contain p-0.5' } }
+          : { src: flagUrl(c.country), alt: c.country.toUpperCase(), size: 'md' as const }
+      }))
+    }]
+  : [])
 
 const searchLinks = [
   { label: 'Countries', icon: 'i-lucide-globe', to: '/countries' },
@@ -68,8 +82,8 @@ const searchLinks = [
     <ClientOnly>
       <LazyUContentSearch
         v-model:search-term="searchTerm"
-        :files="idHits ? [] : files"
-        :navigation="idHits ? [] : navigation"
+        :files="hits.length ? [] : files"
+        :navigation="hits.length ? [] : navigation"
         :links="searchLinks"
         :groups="groups"
         :loading="status === 'pending'"

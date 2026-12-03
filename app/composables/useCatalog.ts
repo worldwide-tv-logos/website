@@ -92,3 +92,8 @@ export const forms = {
   request: (c: string, f?: string | null) => form('04_logos_request.yml', { title: `Logo wanted: ${logoId(c, f)}`, ...ids(c, f) }),
   channelAdd: (cc: string) => form('07_channels_add.yml', { title: 'Add channel: ', country: cc })
 }
+
+/** Time of a programme in the visitor's locale and time zone (21:00 in France, 9:00 PM in the US). */
+export function clock(iso: string): string {
+  return new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+}
