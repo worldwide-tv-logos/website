@@ -21,9 +21,9 @@ export function searchChannels(index: SearchRow[] | null | undefined, term: stri
 
 export const REPO = 'https://github.com/worldwide-tv-logos/database'
 export const EPG_REPO = 'https://github.com/worldwide-tv-logos/epg'
-export const SITE = 'https://worldwide-tv-logos.github.io/database/'
+export const SITE = 'https://cdn.worldwide-tv.dev/database/'
 
-/** A file published by database (registry) or epg (guides), on GitHub Pages. Fetched by the server when the page is
+/** A file published by database (registry) or epg (guides), on Cloudflare R2. Fetched by the server when the page is
  * rendered (the pages are cached), unless `server: false` (large files, loaded in the browser when needed). */
 export function useDataFile<T>(repo: 'registry' | 'epg', path: MaybeRefOrGetter<string>,
   options: { immediate?: boolean, server?: boolean, lazy?: boolean } = {}) {

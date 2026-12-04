@@ -2,7 +2,7 @@
 // and the first visitor of each page would wait for it to be rendered (about a second). Asks for the home, the
 // countries, every country page, the status and the docs, four at a time. Node 24, no dependency.
 const SITE = (process.env.SITE_URL || '').replace(/\/$/, '')
-const REGISTRY = process.env.NUXT_PUBLIC_REGISTRY_URL || 'https://worldwide-tv-logos.github.io/database'
+const REGISTRY = process.env.NUXT_PUBLIC_REGISTRY_URL || 'https://cdn.worldwide-tv.dev/database'
 if (!SITE) {
   console.log('SITE_URL is not set: nothing to warm')
   process.exit(0)
