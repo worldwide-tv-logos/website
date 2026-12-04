@@ -2,7 +2,7 @@
 import { useElementVisibility, useNow } from '@vueuse/core'
 import { parseDate } from '@internationalized/date'
 import type { CalendarDate } from '@internationalized/date'
-import type { Programme, ProgrammesAnswer } from '#shared/types'
+import type { CreditRole, Programme, ProgrammesAnswer } from '#shared/types'
 
 // TV guide of a channel, one day at a time (UTC days of the guide, the day in the address: ?date=). Today opens on
 // what is on now; the list is cut into night, morning, afternoon and evening; a programme opens its details. Times
@@ -105,6 +105,29 @@ function tone(category: string): 'primary' | 'success' | 'info' | 'secondary' | 
   if (/jeunesse|kids|enfant|anim|cartoon|children|dessin/.test(c)) return 'warning'
   return 'neutral'
 }
+// --- details of a programme: what the source gives, nothing when it gives nothing
+const ROLES: [CreditRole, string][] = [['director', 'Director'], ['presenter', 'Presenter'],
+  ['commentator', 'Commentary'], ['actor', 'Cast'], ['guest', 'Guests'], ['writer', 'Writer'],
+  ['adapter', 'Adaptation'], ['producer', 'Producer'], ['composer', 'Music'], ['editor', 'Editor']]
+const CAST_SHOWN = 8
+const castOpen = ref(false)      // the whole cast shown (closed again with each programme)
+function credits(p: Programme): { label: string, names: string[], more: number }[] {
+  return ROLES.filter(([role]) => p.credits?.[role]?.length).map(([role, label]) => {
+    const names = p.credits![role]!
+    const cut = role === 'actor' && !castOpen.value && names.length > CAST_SHOWN + 1
+    return { label, names: cut ? names.slice(0, CAST_SHOWN) : names, more: cut ? names.length - CAST_SHOWN : 0 }
+  })
+}
+function flags(p: Programme): string[] {
+  return [p.live && 'Live', p.premiere && 'Premiere', p.new && 'New', p.previously_shown && 'Rerun']
+    .filter((f): f is string => !!f)
+}
+function facts(p: Programme): string[] {
+  return [p.episode, p.date, p.countries?.join(', '), p.quality].filter((f): f is string => !!f)
+}
+function gallery(p: Programme): string[] {
+  return (p.images ?? []).map(u => u.replace(/^http:/, 'https:')).filter(u => !broken.value.has(u))
+}
 function minutes(p: Programme): number {
   return Math.round((end(p) - Date.parse(p.start)) / 60_000)
 }
@@ -137,6 +160,7 @@ const selected = ref<Programme>()
 const detailUsed = ref(false)
 watch(selected, (p) => {
   if (p) detailUsed.value = true
+  castOpen.value = false
 })
 const detailOpen = computed({
   get: () => !!selected.value,
@@ -292,16 +316,25 @@ const detailOpen = computed({
                   <span class="truncate font-medium text-highlighted">{{ p.title }}</span>
                   <UBadge
                     v-if="i === currentIndex"
-                    label="Live"
+                    label="On now"
                     color="error"
                     variant="solid"
                     size="sm"
                   />
+                  <UBadge
+                    v-for="f in flags(p).filter(f => f !== 'Rerun')"
+                    :key="f"
+                    :label="f"
+                    color="neutral"
+                    variant="outline"
+                    size="sm"
+                    class="hidden shrink-0 sm:inline-flex"
+                  />
                 </span>
                 <span
-                  v-if="p.subtitle || p.desc"
+                  v-if="p.subtitle || p.desc || p.episode"
                   class="block truncate text-sm text-muted"
-                >{{ p.subtitle || p.desc }}</span>
+                ><template v-if="p.episode">{{ p.episode }}<template v-if="p.subtitle || p.desc"> · </template></template>{{ p.subtitle || p.desc }}</span>
               </span>
               <UBadge
                 v-if="p.categories?.length"
@@ -362,18 +395,91 @@ const detailOpen = computed({
             v-if="selected.subtitle"
             class="font-medium text-highlighted"
           >
-            {{ selected.subtitle }}<template v-if="selected.episode">
-              · {{ selected.episode }}
-            </template>
+            {{ selected.subtitle }}
           </p>
+          <!-- episode, year, countries, quality; flags; age ratings -->
+          <div
+            v-if="facts(selected).length || flags(selected).length || selected.ratings?.length"
+            class="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-muted"
+          >
+            <span
+              v-if="facts(selected).length"
+            >{{ facts(selected).join(' · ') }}</span>
+            <UBadge
+              v-for="f in flags(selected)"
+              :key="f"
+              :label="f"
+              :color="f === 'Live' ? 'error' : 'neutral'"
+              variant="outline"
+              size="sm"
+            />
+            <UBadge
+              v-for="r in selected.ratings"
+              :key="r.system + r.value"
+              :label="r.value"
+              :title="r.system"
+              color="warning"
+              variant="soft"
+              size="sm"
+            />
+          </div>
           <p
             v-if="selected.desc"
             class="text-sm leading-relaxed text-default"
           >
             {{ selected.desc }}
           </p>
+          <blockquote
+            v-if="selected.review"
+            class="border-l-2 border-default pl-3 text-sm italic text-muted"
+          >
+            {{ selected.review }}
+          </blockquote>
+          <!-- people -->
+          <dl
+            v-if="credits(selected).length"
+            class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm"
+          >
+            <template
+              v-for="c in credits(selected)"
+              :key="c.label"
+            >
+              <dt class="text-muted">
+                {{ c.label }}
+              </dt>
+              <dd class="min-w-0 text-default">
+                {{ c.names.join(', ') }}<UButton
+                  v-if="c.more"
+                  :label="`+${c.more} more`"
+                  variant="link"
+                  size="xs"
+                  class="ml-1 p-0 align-baseline"
+                  @click="castOpen = true"
+                />
+              </dd>
+            </template>
+          </dl>
+          <!-- marks (IMDb...) -->
+          <p
+            v-if="selected.star_ratings?.length"
+            class="flex flex-wrap gap-3 text-sm text-muted"
+          >
+            <span
+              v-for="s in selected.star_ratings"
+              :key="s.system + s.value"
+              class="inline-flex items-center gap-1"
+            >
+              <UIcon
+                name="i-lucide-star"
+                class="size-3.5 text-warning"
+              />{{ s.value }}<span
+                v-if="s.system"
+                class="text-dimmed"
+              >{{ s.system }}</span>
+            </span>
+          </p>
           <div
-            v-if="selected.categories?.length"
+            v-if="selected.categories?.length || selected.keywords?.length"
             class="flex flex-wrap gap-1"
           >
             <UBadge
@@ -383,6 +489,28 @@ const detailOpen = computed({
               :color="tone(c)"
               variant="subtle"
             />
+            <UBadge
+              v-for="k in selected.keywords"
+              :key="'k' + k"
+              :label="k"
+              color="neutral"
+              variant="outline"
+            />
+          </div>
+          <!-- other images -->
+          <div
+            v-if="gallery(selected).length"
+            class="flex gap-2 overflow-x-auto pb-1"
+          >
+            <img
+              v-for="u in gallery(selected)"
+              :key="u"
+              :src="u"
+              alt=""
+              loading="lazy"
+              class="h-24 shrink-0 rounded-md bg-elevated object-cover"
+              @error="broken.add(u)"
+            >
           </div>
         </div>
       </template>

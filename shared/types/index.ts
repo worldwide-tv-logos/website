@@ -88,9 +88,31 @@ export interface Programme {
   subtitle?: string
   desc?: string
   categories?: string[]
+  /** as shown ("S2 E5"); episode_ns: XMLTV numbering from 0 ("1.4.") */
   episode?: string
+  episode_ns?: string
   icon?: string
+  /** other images (posters, backdrops) */
+  images?: string[]
+  /** people by role: director, actor ("Name (Role)"), writer, adapter, producer, composer, editor, presenter,
+   *  commentator, guest */
+  credits?: Partial<Record<CreditRole, string[]>>
+  /** year of production */
+  date?: string
+  countries?: string[]
+  ratings?: { system: string, value: string }[]
+  star_ratings?: { system: string, value: string }[]
+  keywords?: string[]
+  review?: string
+  quality?: string
+  new?: boolean
+  live?: boolean
+  premiere?: boolean
+  previously_shown?: boolean
 }
+
+export type CreditRole = 'director' | 'actor' | 'writer' | 'adapter' | 'producer' | 'composer' | 'editor'
+  | 'presenter' | 'commentator' | 'guest'
 
 /** epg <cc>/<date>.json */
 export interface GuideDay {
