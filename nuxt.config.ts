@@ -9,8 +9,8 @@ const epgUrl = process.env.NUXT_PUBLIC_EPG_URL || 'https://cdn.worldwide-tv.dev/
 // Built by Cloudflare Workers Builds (WORKERS_CI, preset cloudflare_module found by Nitro) or by hand for it.
 const cloudflare = !!process.env.WORKERS_CI || (process.env.NITRO_PRESET ?? '').startsWith('cloudflare')
 // Cloudflare resources of the website (account of the organisation; IDs, not secrets)
-const D1_ID = '<d1-database-id>'           // D1 database worldwide-tv-website: the Nuxt Content pages
-const CACHE_KV_ID = '<kv-namespace-id>'    // KV namespace worldwide-tv-website-cache: pages and API answers
+const D1_ID = 'ae34c194-53d6-4a11-9ec0-eb6f1b43ea28'       // D1 database worldwide-tv-website: the Nuxt Content pages
+const CACHE_KV_ID = '1ab602a5d5474aaeaa4e2fcb5be9feeb' // KV namespace worldwide-tv-website-cache: pages and API answers
 
 /** Route rule of an API answer kept `seconds`, then served stale while it is computed again: on Vercel by its CDN
  * (headers; `isr` would drop the query), on Cloudflare by Nitro in the cache of NuxtHub (the query is in the key). */
