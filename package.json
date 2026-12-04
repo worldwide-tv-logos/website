@@ -15,7 +15,9 @@
     "@internationalized/date": "^3.12.4",
     "@nuxt/content": "^3.16.2",
     "@nuxt/ui": "^4.13.0",
+    "@nuxthub/core": "0.10.12",
     "@vueuse/core": "^14.4.0",
+    "drizzle-orm": "0.45.4",
     "nuxt": "^4.6.4",
     "tailwindcss": "^4.3.5",
     "ufo": "^1.6.4",
@@ -23,6 +25,7 @@
   },
   "devDependencies": {
     "@types/node": "^24.19.2",
+    "drizzle-kit": "0.31.11",
     "typescript": "^6.0.3",
     "vue-tsc": "^3.3.14"
   }
