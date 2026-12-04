@@ -1,8 +1,8 @@
 // Contract of the published files read by the website (workflow `contract`, every day): each file of database and
 // epg still has the fields the pages and the API use (shared/types/index.ts). With SITE_URL, the live website is
 // checked too. Exits with 1 and lists every broken field. Node 24, no dependency.
-const REGISTRY = process.env.NUXT_PUBLIC_REGISTRY_URL || 'https://worldwide-tv-logos.github.io/database'
-const EPG = process.env.NUXT_PUBLIC_EPG_URL || 'https://worldwide-tv-logos.github.io/epg'
+const REGISTRY = process.env.NUXT_PUBLIC_REGISTRY_URL || 'https://cdn.worldwide-tv.dev/database'
+const EPG = process.env.NUXT_PUBLIC_EPG_URL || 'https://cdn.worldwide-tv.dev/epg'
 const SITE = (process.env.SITE_URL || '').replace(/\/$/, '')
 
 const errors = []

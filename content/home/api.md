@@ -1,14 +1,14 @@
 ::code-group
 
 ```txt [URL]
-# base: https://worldwide-tv-logos.github.io/database/
+# base: https://cdn.worldwide-tv.dev/database/
 logos/ch_1r840gxdj5.png         # France 3, light screens
 logos/ch_1r840gxdj5.white.png   # France 3, dark screens
 logos/ch_dhk02zjhwa.png         # France 3 Alsace, an edition
 ```
 
 ```js [JavaScript]
-const base = 'https://worldwide-tv-logos.github.io/database/'
+const base = 'https://cdn.worldwide-tv.dev/database/'
 const logos = await (await fetch(`${base}logos.json`)).json()
 
 const logo = (iptv, { dark = false } = {}) =>
@@ -19,7 +19,7 @@ logo('France3.fr', { dark: true }).url
 ```
 
 ```bash [curl]
-curl -s https://worldwide-tv-logos.github.io/database/logos.json \
+curl -s https://cdn.worldwide-tv.dev/database/logos.json \
   | jq -r '.[] | select(.iptv == "France3.fr" and .variant == null) | .url'
 ```
 

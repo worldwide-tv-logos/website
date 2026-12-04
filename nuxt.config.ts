@@ -1,10 +1,10 @@
 // Website and API of worldwide-tv (Vercel). The data comes from the other repositories of the organisation, read
-// from GitHub Pages at each render (the pages and API answers are cached, see routeRules):
+// from Cloudflare R2 (cdn.worldwide-tv.dev) at each render (the pages and API answers are cached, see routeRules):
 // - database: channel registry and logos (countries.json, countries/<cc>.json, search.json, logos.json, logos/<id>.png);
 // - epg: TV guides (index.json, <cc>/<date>.json and .xml.gz, status.json, mapping.json).
-// Heavy files are never served by Vercel: /logos/** and /epg/** redirect to GitHub Pages.
-const registryUrl = process.env.NUXT_PUBLIC_REGISTRY_URL || 'https://worldwide-tv-logos.github.io/database'
-const epgUrl = process.env.NUXT_PUBLIC_EPG_URL || 'https://worldwide-tv-logos.github.io/epg'
+// Heavy files are never served by Vercel: /logos/** and /epg/** redirect to Cloudflare R2.
+const registryUrl = process.env.NUXT_PUBLIC_REGISTRY_URL || 'https://cdn.worldwide-tv.dev/database'
+const epgUrl = process.env.NUXT_PUBLIC_EPG_URL || 'https://cdn.worldwide-tv.dev/epg'
 
 /** Route rule of an API answer kept `seconds` by the CDN, then served stale while it is fetched again. */
 function cdn(seconds: number) {
