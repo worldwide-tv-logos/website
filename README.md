@@ -1,7 +1,8 @@
 # worldwide-tv-website
 
-Website and API of the organisation, on Vercel, under a single domain: channels and their logos, and the TV guide
-of each channel. It holds no data: it reads what the data repositories publish on GitHub Pages.
+Website and API of the organisation, https://worldwide-tv.dev (Cloudflare Workers, through NuxtHub): channels and
+their logos, and the TV guide of each channel. It holds no data: it reads what the data repositories publish on
+Cloudflare R2 (https://cdn.worldwide-tv.dev/).
 
 | Repository | Publishes |
 |---|---|
@@ -37,7 +38,7 @@ of each channel. It holds no data: it reads what the data repositories publish o
 Nothing is rebuilt when the data changes: pages are rendered by the server and cached (incremental static
 regeneration: home and countries 1 hour, channels 15 minutes, status 10 minutes), API answers are cached 5 to 15
 minutes, and each server instance keeps the published files in memory 10 to 60 minutes. A change in database or epg
-is visible within about an hour; heavy files (logos, guides) are never served by Vercel.
+is visible within about an hour; heavy files (logos, guides) are never served by the website.
 
 ## Development
 
@@ -50,7 +51,7 @@ node scripts/contract.mjs    # the published files still have the fields the web
 ```
 
 Settings (environment variables): `NUXT_PUBLIC_REGISTRY_URL` and `NUXT_PUBLIC_EPG_URL`; the defaults point at the
-GitHub Pages addresses of database and epg.
+Cloudflare R2 addresses of database and epg.
 
 ## Automation
 
@@ -60,10 +61,11 @@ GitHub Pages addresses of database and epg.
 | `contract` | every day | `scripts/contract.mjs`: the published files and, with the repository variable `SITE_URL`, the live website |
 | `health` | every day | lists what went wrong (`.github/scripts/health.py`), Claude fixes it |
 | `claude` | `@claude` from a maintainer | answers, fixes on a branch |
-| `warm` | after each production deployment | `scripts/warm.mjs`: asks once for every main page, the deployment having emptied the page cache |
 | `clock` | always | starts the daily workflows on time (`.github/clock.json`; GitHub drops scheduled runs) |
 
 ## Deployment
 
-Vercel project linked to this repository (framework preset: Nuxt): every push to `main` is deployed, every pull
-request gets a preview. Once deployed, set the repository variable `SITE_URL` to the website address.
+Cloudflare Workers Builds, linked to this repository (Worker `website`, build `npm run build`, deploy
+`npx wrangler deploy`): every push to `main` is deployed to https://worldwide-tv.dev (and www.worldwide-tv.dev).
+NuxtHub writes the bindings with the build: D1 `DB` (Nuxt Content) and KV `CACHE` (pages and API answers), their
+IDs in `nuxt.config.ts`. The repository variable `SITE_URL` holds the website address (`contract`, `health`).
