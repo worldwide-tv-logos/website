@@ -24,5 +24,6 @@ export default defineEventHandler(async (event): Promise<ProgrammesAnswer> => {
   }
   const file = await epgFile<GuideDay>(`${guide.country}/${day}.json`)
   const channel = file.channels.find(c => c.id === key)
-  return { channel: key, date: day, days: guide.days, source: guide.source, programmes: channel?.programmes ?? [] }
+  return { channel: key, date: day, days: guide.days, source: guide.source, derived: derivedOf(index, key),
+    programmes: channel?.programmes ?? [] }
 })

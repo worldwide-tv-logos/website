@@ -1,4 +1,4 @@
-import type { Channel, CountryData, Feed, GuideIndex, SearchRow } from '#shared/types'
+import type { Channel, CountryData, Derived, Feed, GuideIndex, SearchRow } from '#shared/types'
 
 // Files published by database and epg, kept in memory for a while per server instance (the API answers and the
 // pages are cached too, see routeRules).
@@ -40,6 +40,12 @@ export async function findChannel(id: string): Promise<{ channel: Channel, feed:
   const channel = country.channels.find(c => c.id === row[0])
   if (!channel) return null
   return { channel, feed: channel.feeds.find(f => f.id === id) ?? null, country }
+}
+
+/** A derived guide of the index, with the name of the channel it comes from. */
+export function derivedOf(index: GuideIndex, id: string): Derived | null {
+  const d = index.channels[id]?.derived
+  return d ? { ...d, name: index.channels[d.from]?.name } : null
 }
 
 export function guideIndex(): Promise<GuideIndex> {

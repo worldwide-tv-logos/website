@@ -91,10 +91,11 @@ const editions = computed(() => ch.value.feeds
                 />
                 {{ answer.country.name }}
                 <template v-if="feed">
-                  · edition of <ULink
+                  · {{ feed.timeshift ? 'timeshift of' : 'edition of' }} <ULink
                     :to="channelPage(ch.id)"
                     class="text-primary"
-                  >{{ ch.name }}</ULink>
+                  >{{ ch.name }}</ULink><template v-if="feed.timeshift">
+                    ({{ feed.timeshift }} h later)</template>
                 </template>
               </p>
             </div>
@@ -194,6 +195,7 @@ const editions = computed(() => ch.value.feeds
               :id="id"
               :days="answer.guide.days"
               :source="answer.guide.source"
+              :derived="answer.guide.derived"
             />
             <UAlert
               v-else

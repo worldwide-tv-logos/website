@@ -26,6 +26,8 @@ export interface Feed {
   name: string
   is_main: boolean
   format: string | null
+  /** a timeshift channel ("TF1 +1"): the hours its channel is shifted by */
+  timeshift?: number | null
 }
 
 export interface Channel {
@@ -78,7 +80,16 @@ export interface GuideIndex {
   files: { xmltv: string, json: string }
   days: string[]
   countries: Record<string, { days: string[], channels: number }>
-  channels: Record<string, { country: string, name: string, source: string, days: string[] }>
+  channels: Record<string, { country: string, name: string, source: string, derived?: Derived, days: string[] }>
+}
+
+/** Where a derived guide comes from (epg): a timeshift of `from`, or the guide of `from` (`approx`: a close
+ *  schedule only). `name`: the name of `from`, added by the API. */
+export interface Derived {
+  from: string
+  timeshift?: number
+  kind?: 'same' | 'approx'
+  name?: string
 }
 
 export interface Programme {
@@ -109,6 +120,8 @@ export interface Programme {
   live?: boolean
   premiere?: boolean
   previously_shown?: boolean
+  /** inherited from a channel with a close schedule only */
+  approx?: boolean
 }
 
 export type CreditRole = 'director' | 'actor' | 'writer' | 'adapter' | 'producer' | 'composer' | 'editor'
@@ -118,7 +131,7 @@ export type CreditRole = 'director' | 'actor' | 'writer' | 'adapter' | 'producer
 export interface GuideDay {
   country: string
   date: string
-  channels: { id: string, name: string, logo: string | null, programmes: Programme[] }[]
+  channels: { id: string, name: string, logo: string | null, derived?: Derived, programmes: Programme[] }[]
 }
 
 /** epg status.json */
@@ -142,7 +155,9 @@ export interface ChannelAnswer {
   /** the edition asked for, when the ID is an edition's */
   feed: Feed | null
   country: { code: string, name: string, flag: string }
-  guide: { days: string[], source: string } | null
+  guide: { days: string[], source: string, derived: Derived | null } | null
+  /** the hours its channel is shifted by, for a timeshift channel */
+  timeshift: number | null
 }
 
 /** Answer of /api/channels/<id>/programmes */
@@ -151,6 +166,7 @@ export interface ProgrammesAnswer {
   date: string
   days: string[]
   source: string
+  derived: Derived | null
   programmes: Programme[]
 }
 
