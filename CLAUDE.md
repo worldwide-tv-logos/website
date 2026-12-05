@@ -1,15 +1,15 @@
 # worldwide-tv-website: instructions for Claude
 
-Website and API of the organisation (Nuxt 4, Nuxt UI, Nuxt Content, Nitro server routes; deployed on Vercel). Commit
+Website and API of the organisation (Nuxt 4, Nuxt UI, Nuxt Content, Nitro server routes; deployed on Cloudflare Workers through NuxtHub, https://worldwide-tv.dev). Commit
 messages, comments and documentation are in English.
 
 ## Rules
 
 - This repository holds no data. Channels and logos come from `database`, programmes and guide IDs from `epg`, both
-  read from GitHub Pages (`runtimeConfig.public.registryUrl`, `runtimeConfig.public.epgUrl`; server side:
+  read from Cloudflare R2 (cdn.worldwide-tv.dev; `runtimeConfig.public.registryUrl`, `runtimeConfig.public.epgUrl`; server side:
   `registryFile`, `epgFile` in `server/utils/data.ts`; pages: `useDataFile`). A data fix goes to those
   repositories, never here.
-- Heavy files are never served by Vercel: logos and guides are redirected (`routeRules`), a large file is read by
+- Heavy files are never served by the website: logos and guides are redirected (`routeRules`), a large file is read by
   the server and only what a page needs is sent (`/api/wall`, `/api/channels/<id>/programmes`), or it is loaded in
   the browser only when needed (`search.json`).
 - Types of the published records live in `shared/types/`; they follow the files of the data repositories.
