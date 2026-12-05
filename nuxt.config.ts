@@ -14,6 +14,15 @@ const cloudflare = !!process.env.WORKERS_CI || (process.env.NITRO_PRESET ?? '').
 const D1_ID = 'ae34c194-53d6-4a11-9ec0-eb6f1b43ea28'    // D1 database worldwide-tv-website: the Nuxt Content pages
 const CACHE_KV_ID = '1ab602a5d5474aaeaa4e2fcb5be9feeb'  // KV namespace worldwide-tv-website-cache: pages and API answers
 
+// A page names the CSS and JS files of its build (their names change at every build, and a deployment removes the
+// files of the build before): a page is cached for its build only, and for `seconds`, after which KV drops it (so
+// the pages of a former build are never served and never pile up). The visitor who comes after that time waits for
+// one render (a fraction of a second).
+const BUILD = (process.env.WORKERS_CI_COMMIT_SHA || Date.now().toString(36)).slice(0, 12)
+function page(seconds: number) {
+  return { cache: { maxAge: seconds, swr: false, group: `pages/${BUILD}` } }
+}
+
 export default defineNuxtConfig({
   modules: ['@nuxt/ui', '@nuxt/content', '@nuxthub/core'],
 
@@ -62,18 +71,18 @@ export default defineNuxtConfig({
     public: { registryUrl, epgUrl }
   },
 
-  // Pages and API answers are kept in the cache (KV) and served from it; once older than their time they are still
-  // served once while they are rendered again in the background (`swr`; the query is part of the key: each page,
-  // filter or day is cached on its own). A deployment does not empty the cache: a change shows within that time.
+  // Pages and API answers are kept in the cache (KV), the query being part of the key (each page, filter or day is
+  // cached on its own). Pages: see page() above. API answers (JSON, the same whatever the build): once older than
+  // their time they are still served once while computed again in the background (`swr`).
   routeRules: {
     '/docs': { redirect: '/docs/getting-started' },
-    '/docs/**': { swr: 3600 },
+    '/docs/**': page(3600),
     // the registry changes a few times a day, the guides every 6 hours
-    '/': { swr: 3600 },
-    '/countries': { swr: 3600 },
-    '/countries/**': { swr: 3600 },
-    '/channels/**': { swr: 900 },
-    '/status': { swr: 600 },
+    '/': page(3600),
+    '/countries': page(3600),
+    '/countries/**': page(3600),
+    '/channels/**': page(900),
+    '/status': page(600),
     '/logos/**': { redirect: { to: `${registryUrl}/logos/**`, statusCode: 302 } },
     '/epg/**': { redirect: { to: `${epgUrl}/**`, statusCode: 302 } },
     '/api/**': { cors: true },
