@@ -23,6 +23,13 @@ function page(seconds: number) {
   return { cache: { maxAge: seconds, swr: false, group: `pages/${BUILD}` } }
 }
 
+/** An API answer cached `seconds`, then computed again for the next request. Not `swr`: on Workers the refresh in
+ * the background is cut when the answer is sent, and the first answer stayed served for good (seen on 2026-12-05:
+ * /api/status 8 hours behind). */
+function api(seconds: number) {
+  return { cache: { maxAge: seconds, swr: false } }
+}
+
 export default defineNuxtConfig({
   modules: ['@nuxt/ui', '@nuxt/content', '@nuxthub/core'],
 
@@ -72,8 +79,7 @@ export default defineNuxtConfig({
   },
 
   // Pages and API answers are kept in the cache (KV), the query being part of the key (each page, filter or day is
-  // cached on its own). Pages: see page() above. API answers (JSON, the same whatever the build): once older than
-  // their time they are still served once while computed again in the background (`swr`).
+  // cached on its own), for the time given: see page() and api() above.
   routeRules: {
     '/docs': { redirect: '/docs/getting-started' },
     '/docs/**': page(3600),
@@ -86,14 +92,14 @@ export default defineNuxtConfig({
     '/logos/**': { redirect: { to: `${registryUrl}/logos/**`, statusCode: 302 } },
     '/epg/**': { redirect: { to: `${epgUrl}/**`, statusCode: 302 } },
     '/api/**': { cors: true },
-    '/api/channels': { swr: 600 },
-    '/api/channels/**': { swr: 600 },
-    '/api/lookup': { swr: 600 },
-    '/api/guides': { swr: 900 },
-    '/api/guides/**': { swr: 300 },
-    '/api/countries/**': { swr: 600 },
-    '/api/status': { swr: 300 },
-    '/api/wall': { swr: 86400 }
+    '/api/channels': api(600),
+    '/api/channels/**': api(600),
+    '/api/lookup': api(600),
+    '/api/guides': api(900),
+    '/api/guides/**': api(300),
+    '/api/countries/**': api(600),
+    '/api/status': api(300),
+    '/api/wall': api(86400)
   },
 
   // wrangler.json written with the build (.output/server/wrangler.json, found by `wrangler deploy`); `website` is the

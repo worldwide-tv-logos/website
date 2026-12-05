@@ -35,8 +35,8 @@ Cloudflare R2 (https://cdn.worldwide-tv.dev/).
 
 ## Freshness
 
-Nothing is rebuilt when the data changes: pages are rendered by the server and cached in KV (served
-stale once, then rendered again: home and countries 1 hour, channels 15 minutes, status 10 minutes), API answers are
+Nothing is rebuilt when the data changes: pages are rendered by the server and cached in KV (for their
+build, then rendered again: home and countries 1 hour, channels 15 minutes, status 10 minutes), API answers are
 cached 5 to 15 minutes, and each server instance keeps the published files in memory 10 to 60 minutes. A change in database or epg
 is visible within about an hour; heavy files (logos, guides) are never served by the website.
 

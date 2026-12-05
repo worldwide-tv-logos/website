@@ -15,7 +15,7 @@ const pages = defineCachedFunction(async () => {
   ])
   return ['/', '/countries', '/status', ...DOCS.map(d => `/docs/${d}`),
     ...countries.map(c => `/countries/${c.code}`), ...rows.map(r => `/channels/${r[0]}`)]
-}, { name: 'sitemap', maxAge: 86400, swr: true })
+}, { name: 'sitemap', maxAge: 86400, swr: false })   // not swr: cut on Workers (nuxt.config.ts, api())
 
 export default defineEventHandler(async (event) => {
   const origin = getRequestURL(event).origin
