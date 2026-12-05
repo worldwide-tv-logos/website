@@ -2,12 +2,12 @@
 import { useElementVisibility, useNow } from '@vueuse/core'
 import { parseDate } from '@internationalized/date'
 import type { CalendarDate } from '@internationalized/date'
-import type { CreditRole, Programme, ProgrammesAnswer } from '#shared/types'
+import type { CreditRole, Derived, Programme, ProgrammesAnswer } from '#shared/types'
 
 // TV guide of a channel, one day at a time (UTC days of the guide, the day in the address: ?date=). Today opens on
 // what is on now; the list is cut into night, morning, afternoon and evening; a programme opens its details. Times
 // are in the visitor's time zone: the programmes are loaded in the browser, which knows it.
-const props = defineProps<{ id: string, days: string[], source: string }>()
+const props = defineProps<{ id: string, days: string[], source: string, derived?: Derived | null }>()
 
 const state = useQueryState()
 const today = new Date().toISOString().slice(0, 10)
@@ -119,7 +119,8 @@ function credits(p: Programme): { label: string, names: string[], more: number }
   })
 }
 function flags(p: Programme): string[] {
-  return [p.live && 'Live', p.premiere && 'Premiere', p.new && 'New', p.previously_shown && 'Rerun']
+  return [p.live && 'Live', p.premiere && 'Premiere', p.new && 'New', p.previously_shown && 'Rerun',
+    p.approx && 'Approximate']
     .filter((f): f is string => !!f)
 }
 function facts(p: Programme): string[] {
@@ -355,7 +356,18 @@ const detailOpen = computed({
       <p class="text-xs text-dimmed">
         Times in your time zone<template v-if="zone">
           ({{ zone }})
-        </template>. Source: <code>{{ source }}</code>.
+        </template>.
+        <template v-if="derived">
+          Guide of <ULink
+            :to="channelPage(derived.from)"
+            class="text-primary"
+          >{{ derived.name ?? derived.from }}</ULink><template v-if="derived.timeshift">
+            shifted by {{ derived.timeshift }} h</template><template v-else-if="derived.kind === 'approx'">,
+            approximate (regional programmes may differ)</template>.
+        </template>
+        <template v-else>
+          Source: <code>{{ source }}</code>.
+        </template>
       </p>
     </template>
 

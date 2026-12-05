@@ -7,11 +7,13 @@ export default defineEventHandler(async (event): Promise<ChannelAnswer> => {
   const found = await findChannel(id)
   if (!found) throw createError({ statusCode: 404, statusMessage: `No channel ${id}` })
   const index = await guideIndex().catch(() => null)
-  const guide = index?.channels[id] ?? index?.channels[found.channel.id]
+  const key = index?.channels[id] ? id : found.channel.id
+  const guide = index?.channels[key]
   return {
     channel: found.channel,
     feed: found.feed,
     country: { code: found.country.code, name: found.country.name, flag: found.country.flag },
-    guide: guide ? { days: guide.days, source: guide.source } : null
+    guide: guide && index ? { days: guide.days, source: guide.source, derived: derivedOf(index, key) } : null,
+    timeshift: found.feed?.timeshift ?? null
   }
 })

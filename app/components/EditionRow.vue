@@ -29,6 +29,14 @@ const shown = computed(() => own.value ? darkLogo(props.channel, props.feed.id) 
           class="hover:underline"
         >{{ feed.name }}</ULink>
         <UBadge
+          v-if="feed.timeshift"
+          color="neutral"
+          variant="subtle"
+          size="sm"
+          :label="`+${feed.timeshift} h`"
+          class="ms-1"
+        />
+        <UBadge
           v-if="!own && shown"
           color="neutral"
           variant="subtle"
