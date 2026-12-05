@@ -27,6 +27,17 @@ def gh(*args: str) -> str:
     return subprocess.run(['gh', *args], capture_output=True, text=True, check=True).stdout
 
 
+# Cloudflare (worldwide-tv.dev, cdn.worldwide-tv.dev) refuses the default User-Agent of urllib (Python-urllib) with
+# HTTP 403: every request names itself
+USER_AGENT = 'worldwide-tv-website-workflows (+https://github.com/worldwide-tv-logos/website)'
+
+
+def read_json(url: str, timeout: int):
+    with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': USER_AGENT}),
+                                timeout=timeout) as r:
+        return json.load(r)
+
+
 def ago(iso: str, now: datetime.datetime) -> float:
     return (now - datetime.datetime.fromisoformat(iso)).total_seconds() / 86400
 
@@ -36,8 +47,7 @@ def site_down() -> list[str]:
     if not site:
         return []
     try:
-        with urllib.request.urlopen(f'{site}/api/health', timeout=60) as r:
-            health = json.load(r)
+        health = read_json(f'{site}/api/health', 60)
     except Exception as exc:  # noqa: BLE001
         return [f'- website: {site}/api/health does not answer ({exc})']
     return [] if health.get('ok') else [f'- website: {site}/api/health answers {health}']
