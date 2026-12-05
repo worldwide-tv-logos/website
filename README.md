@@ -31,13 +31,13 @@ Cloudflare R2 (https://cdn.worldwide-tv.dev/).
 | `/api/guides` | the countries with a guide, their days and the file address templates |
 | `/api/status` | what `/status` shows |
 | `/api/health` | `{"ok": true}` when both data repositories answer |
-| `/logos/**`, `/epg/**` | redirected to GitHub Pages |
+| `/logos/**`, `/epg/**` | redirected to Cloudflare R2 (cdn.worldwide-tv.dev) |
 
 ## Freshness
 
-Nothing is rebuilt when the data changes: pages are rendered by the server and cached (incremental static
-regeneration: home and countries 1 hour, channels 15 minutes, status 10 minutes), API answers are cached 5 to 15
-minutes, and each server instance keeps the published files in memory 10 to 60 minutes. A change in database or epg
+Nothing is rebuilt when the data changes: pages are rendered by the server and cached in KV (served
+stale once, then rendered again: home and countries 1 hour, channels 15 minutes, status 10 minutes), API answers are
+cached 5 to 15 minutes, and each server instance keeps the published files in memory 10 to 60 minutes. A change in database or epg
 is visible within about an hour; heavy files (logos, guides) are never served by the website.
 
 ## Development
