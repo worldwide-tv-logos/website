@@ -13,15 +13,19 @@ export default defineEventHandler(async (event): Promise<CountryList> => {
   if (!/^[a-z]{2}$/.test(cc)) throw createError({ statusCode: 400, statusMessage: 'A country is two letters' })
   const country = await registryFile<CountryData>(`countries/${cc}.json`).catch(() => null)
   if (!country) throw createError({ statusCode: 404, statusMessage: `No country ${cc}` })
+  // the categories its channels have, named in its language (a channel without one is under no category)
+  const used = new Set(country.channels.map(c => c.category))
+  const categories = (await categoriesFor(country.languages)).filter(c => used.has(c.id))
   return {
     code: country.code,
     name: country.name,
     flag: country.flag,
+    categories,
     channels: country.channels.map(c => ({
       id: c.id,
       name: c.name,
       alt_names: c.alt_names?.length ? c.alt_names : null,
-      categories: c.categories?.length ? c.categories : null,
+      category: c.category ?? null,
       closed: c.closed,
       logo: cardLogo(c)?.url ?? null,
       logos: c.logos.length,

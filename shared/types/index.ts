@@ -1,4 +1,7 @@
-// Records published by the data repositories. database: countries.json, countries/<cc>.json, search.json, logos.json;
+import type { CategoryName, CategoryRecord } from '../utils/category'
+
+// Records published by the data repositories. database: countries.json, countries/<cc>.json, categories.json,
+// search.json, logos.json;
 // epg: index.json, <cc>/<date>.json, status.json, mapping.json.
 
 export interface Country {
@@ -28,6 +31,8 @@ export interface Feed {
   format: string | null
   /** a timeshift channel ("TF1 +1"): the hours its channel is shifted by */
   timeshift?: number | null
+  /** IANA time zone of its schedule ("Europe/Paris"); missing: its channel's */
+  timezone?: string | null
 }
 
 export interface Channel {
@@ -38,7 +43,12 @@ export interface Channel {
   name: string
   alt_names: string[] | null
   network: string | null
+  /** iptv-org's categories */
   categories: string[] | null
+  /** our category: a code of categories.json (one per channel; an edition takes its channel's) */
+  category?: string | null
+  /** IANA time zone of its schedule ("Europe/Paris") */
+  timezone?: string | null
   website: string | null
   launched: string | null
   closed: string | null
@@ -54,7 +64,15 @@ export interface CountryData {
   code: string
   name: string
   flag: string
+  /** ISO 639-1 codes (`pt-br` too), the main one first: the category names are shown in the first one found */
+  languages?: string[]
   channels: Channel[]
+}
+
+/** database categories.json */
+export interface CategoriesFile {
+  version: number
+  categories: CategoryRecord[]
 }
 
 /** [id, name, country code, number of logos, other IDs: iptv-org, Wikidata, TV guides, editions] */
@@ -158,6 +176,10 @@ export interface ChannelAnswer {
   guide: { days: string[], source: string, derived: Derived | null } | null
   /** the hours its channel is shifted by, for a timeshift channel */
   timeshift: number | null
+  /** its category, named in the country's language */
+  category: CategoryName | null
+  /** IANA time zone of its schedule: the edition's, else the channel's */
+  timezone: string | null
 }
 
 /** Answer of /api/channels/<id>/programmes */
@@ -188,7 +210,8 @@ export interface ChannelRow {
   id: string
   name: string
   alt_names: string[] | null
-  categories: string[] | null
+  /** our category (a code of categories.json) */
+  category: string | null
   closed: string | null
   /** the logo shown on its card */
   logo: string | null
@@ -202,5 +225,7 @@ export interface CountryList {
   code: string
   name: string
   flag: string
+  /** the categories its channels have, in display order, named in the country's language */
+  categories: CategoryName[]
   channels: ChannelRow[]
 }

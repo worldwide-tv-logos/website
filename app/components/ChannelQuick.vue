@@ -9,6 +9,8 @@ import type { OnAir } from '#shared/types'
 const props = defineProps<{
   channel?: Channel
   country: string
+  /** its category, named in the country's language */
+  category?: string
   onAir?: OnAir
   hasPrevious: boolean
   hasNext: boolean
@@ -181,19 +183,23 @@ onKeyStroke(['ArrowLeft', 'ArrowRight'], (e) => {
             v-else
             class="grid grid-cols-[auto_1fr] gap-x-6 gap-y-3 text-sm"
           >
-            <template v-if="ch.categories?.length">
+            <template v-if="category">
               <dt class="text-muted">
-                Categories
+                Category
               </dt>
-              <dd class="flex flex-wrap gap-1">
+              <dd>
                 <UBadge
-                  v-for="c in ch.categories"
-                  :key="c"
-                  :label="c"
+                  :label="category"
                   color="neutral"
                   variant="subtle"
                 />
               </dd>
+            </template>
+            <template v-if="ch.timezone">
+              <dt class="text-muted">
+                Time zone
+              </dt>
+              <dd>{{ ch.timezone }}</dd>
             </template>
             <template v-if="ch.alt_names?.length">
               <dt class="text-muted">

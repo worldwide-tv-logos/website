@@ -37,13 +37,23 @@ await step('countries.json', async () => {
 })
 await step('countries/fr.json', async () => {
   const fr = await get(`${REGISTRY}/countries/fr.json`)
-  types(fr, { code: 'string', name: 'string', channels: 'array' }, 'countries/fr.json')
+  types(fr, { code: 'string', name: 'string', languages: 'array', channels: 'array' }, 'countries/fr.json')
   const ch = fr.channels.find(c => c.logos.length && c.feeds.length) ?? fr.channels[0]
   frChannel = ch?.id
   types(ch, { id: 'string', slug: 'string', name: 'string', country: 'string', iptv: 'string?', website: 'string?',
-    closed: 'string?', feeds: 'array', logos: 'array' }, 'countries/fr.json channel')
+    closed: 'string?', category: 'string?', timezone: 'string?', feeds: 'array', logos: 'array' }, 'countries/fr.json channel')
+  check(fr.channels.some(c => c.category) && fr.channels.some(c => c.timezone),
+    'countries/fr.json: no channel has a category or a time zone')
   if (ch?.logos[0]) types(ch.logos[0], { url: 'string', width: 'number', height: 'number', updated: 'string' }, 'logo')
   if (ch?.feeds[0]) types(ch.feeds[0], { id: 'string', name: 'string', is_main: 'boolean' }, 'feed')
+})
+await step('categories.json', async () => {
+  const file = await get(`${REGISTRY}/categories.json`)
+  check(Array.isArray(file.categories) && file.categories.length > 0, 'categories.json: no categories')
+  for (const c of file.categories ?? []) {
+    types(c, { id: 'string', labels: 'object' }, `categories.json ${c?.id}`)
+    check(typeof c?.labels?.en === 'string', `categories.json ${c?.id}: no English label`)
+  }
 })
 await step('search.json', async () => {
   const rows = await get(`${REGISTRY}/search.json`)
