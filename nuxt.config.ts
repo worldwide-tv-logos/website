@@ -108,7 +108,34 @@ export default defineNuxtConfig({
     cloudflare: { deployConfig: true, nodeCompat: true, wrangler: { name: 'website' } }
   },
 
+  hooks: {
+    // The files of the build (/_nuxt/**) are served by Cloudflare before the Worker; one that is missing used to be
+    // answered by the Worker with the 404 of Cloudflare's assets, on which Cloudflare put the `immutable` header of
+    // the build files (`_headers`): the browser kept that 404 for a year. They now fall through to the server, where
+    // server/middleware/missing-assets.ts answers a 404 never kept. Nitro adds the `immutable` header of an asset
+    // directory only when it does not fall through: it is added here, for the files that exist.
+    'nitro:config'(config) {
+      for (const asset of config.publicAssets ?? []) {
+        if (!asset?.baseURL?.startsWith('/_nuxt') || !asset.maxAge) continue
+        asset.fallthrough = true
+        const key = `${asset.baseURL.replace(/\/$/, '')}/**`
+        const rule = config.routeRules?.[key]
+        config.routeRules = {
+          ...config.routeRules,
+          [key]: {
+            ...rule,
+            headers: { 'cache-control': `public, max-age=${asset.maxAge}, immutable`, ...rule?.headers }
+          }
+        }
+      }
+    }
+  },
+
   experimental: {
+    // a page of a former build that fails to load one of its files (removed by the deployment) while going to another
+    // page loads that page again, from the server (Nuxt's default, written here because the fix relies on it: the 404
+    // of the missing file is not kept and the page is asked again, so the reload gets the current build)
+    emitRouteChunkError: 'automatic',
     // the data of a page stays in the page: no _payload.json fetched (and rendered by the server) at each change of
     // the query (page, filters, day), which made these changes wait up to a second and a half
     payloadExtraction: false,
