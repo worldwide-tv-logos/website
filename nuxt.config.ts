@@ -4,6 +4,8 @@
 // - database: channel registry and logos (countries.json, countries/<cc>.json, search.json, logos.json, logos/<id>.png);
 // - epg: TV guides (index.json, <cc>/<date>.json and .xml.gz, status.json, mapping.json).
 // Heavy files are never served by the website: /logos/** and /epg/** redirect to Cloudflare R2.
+import { fileURLToPath } from 'node:url'
+
 const registryUrl = process.env.NUXT_PUBLIC_REGISTRY_URL || 'https://cdn.worldwide-tv.dev/database'
 const epgUrl = process.env.NUXT_PUBLIC_EPG_URL || 'https://cdn.worldwide-tv.dev/epg'
 
@@ -12,10 +14,12 @@ const epgUrl = process.env.NUXT_PUBLIC_EPG_URL || 'https://cdn.worldwide-tv.dev/
 const cloudflare = !!process.env.WORKERS_CI || (process.env.NITRO_PRESET ?? '').startsWith('cloudflare')
 // Cloudflare resources of the website (IDs, not secrets)
 const D1_ID = 'ae34c194-53d6-4a11-9ec0-eb6f1b43ea28'    // D1 database worldwide-tv-website: the Nuxt Content pages
-const CACHE_KV_ID = '1ab602a5d5474aaeaa4e2fcb5be9feeb'  // KV namespace worldwide-tv-website-cache: pages and API answers
+// Pages and API answers are cached in the Cache API of Cloudflare (server/cache-driver.ts), not in Workers KV: its
+// 1,000 writes a day were used up every day and nothing was cached after that.
+const cacheDriver = fileURLToPath(new URL('./server/cache-driver.ts', import.meta.url))
 
 // A page names the CSS and JS files of its build (their names change at every build, and a deployment removes the
-// files of the build before): a page is cached for its build only, and for `seconds`, after which KV drops it (so
+// files of the build before): a page is cached for its build only, and for `seconds`, after which the cache drops it (so
 // the pages of a former build are never served and never pile up). The visitor who comes after that time waits for
 // one render (a fraction of a second).
 const BUILD = (process.env.WORKERS_CI_COMMIT_SHA || Date.now().toString(36)).slice(0, 12)
@@ -33,13 +37,9 @@ function api(seconds: number) {
 export default defineNuxtConfig({
   modules: ['@nuxt/ui', '@nuxt/content', '@nuxthub/core'],
 
-  // Nuxt Content in D1, pages and API answers cached in KV (wrangler bindings DB and CACHE, made by NuxtHub at build
-  // time)
+  // Nuxt Content in D1 (wrangler binding DB, made by NuxtHub at build time)
   hub: cloudflare
-    ? {
-        db: { dialect: 'sqlite', driver: 'd1', connection: { databaseId: D1_ID } },
-        cache: { driver: 'cloudflare-kv-binding', namespaceId: CACHE_KV_ID }
-      }
+    ? { db: { dialect: 'sqlite', driver: 'd1', connection: { databaseId: D1_ID } } }
     : {},
 
   devtools: { enabled: false },
@@ -78,7 +78,7 @@ export default defineNuxtConfig({
     public: { registryUrl, epgUrl }
   },
 
-  // Pages and API answers are kept in the cache (KV), the query being part of the key (each page, filter or day is
+  // Pages and API answers are kept in the cache (Cache API), the query being part of the key (each page, filter or day is
   // cached on its own), for the time given: see page() and api() above.
   routeRules: {
     '/docs': { redirect: '/docs/getting-started' },
@@ -105,7 +105,8 @@ export default defineNuxtConfig({
   // wrangler.json written with the build (.output/server/wrangler.json, found by `wrangler deploy`); `website` is the
   // name of the Worker on Cloudflare
   nitro: {
-    cloudflare: { deployConfig: true, nodeCompat: true, wrangler: { name: 'website' } }
+    cloudflare: { deployConfig: true, nodeCompat: true, wrangler: { name: 'website' } },
+    storage: cloudflare ? { cache: { driver: cacheDriver } } : {}
   },
 
   hooks: {

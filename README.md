@@ -36,7 +36,7 @@ Cloudflare R2 (https://cdn.worldwide-tv.dev/).
 
 ## Freshness
 
-Nothing is rebuilt when the data changes: pages are rendered by the server and cached in KV (for their
+Nothing is rebuilt when the data changes: pages are rendered by the server and cached in each Cloudflare location (Cache API, for their
 build, then rendered again: home and countries 1 hour, channels 15 minutes, status 10 minutes), API answers are
 cached 5 to 15 minutes, and each server instance keeps the published files in memory 10 to 60 minutes. A change in database or epg
 is visible within about an hour; heavy files (logos, guides) are never served by the website.
@@ -69,5 +69,6 @@ Cloudflare R2 addresses of database and epg.
 
 Cloudflare Workers Builds, linked to this repository (Worker `website`, build `npm run build`, deploy
 `npx wrangler deploy`): every push to `main` is deployed to https://worldwide-tv.dev (and www.worldwide-tv.dev).
-NuxtHub writes the bindings with the build: D1 `DB` (Nuxt Content) and KV `CACHE` (pages and API answers), their
-IDs in `nuxt.config.ts`. The repository variable `SITE_URL` holds the website address (`contract`, `health`).
+NuxtHub writes the binding with the build: D1 `DB` (Nuxt Content), its ID in `nuxt.config.ts`. Pages and API answers
+are cached in the Cache API of Cloudflare (`server/cache-driver.ts`), not in Workers KV (1,000 writes a day on the
+free plan). The repository variable `SITE_URL` holds the website address (`contract`, `health`).
