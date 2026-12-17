@@ -6,8 +6,10 @@ import type { CreditRole, Derived, Programme, ProgrammesAnswer } from '#shared/t
 
 // TV guide of a channel, one day at a time (UTC days of the guide, the day in the address: ?date=). Today opens on
 // what is on now; the list is cut into night, morning, afternoon and evening; a programme opens its details. Times
-// are in the visitor's time zone: the programmes are loaded in the browser, which knows it.
-const props = defineProps<{ id: string, days: string[], source: string, derived?: Derived | null }>()
+// are in the visitor's time zone (the programmes are loaded in the browser, which knows it), or in the channel's own
+// (`timezone`) when the visitor asks for it (?time=channel).
+const props = defineProps<{ id: string, days: string[], source: string, derived?: Derived | null,
+  timezone?: string | null }>()
 
 const state = useQueryState()
 const today = new Date().toISOString().slice(0, 10)
@@ -29,6 +31,21 @@ const zone = ref('')
 onMounted(() => {
   zone.value = Intl.DateTimeFormat().resolvedOptions().timeZone
 })
+// the channel's time, offered when its zone is not the visitor's
+const otherZone = computed(() => !!zone.value && !!props.timezone && props.timezone !== zone.value)
+const channelTime = computed({
+  get: () => otherZone.value && state.get('time') === 'channel',
+  set: (v: boolean) => state.set({ time: v ? 'channel' : undefined })
+})
+const shownZone = computed(() => channelTime.value ? props.timezone! : undefined)
+/** Time of a programme in the zone shown (the visitor's, or the channel's). */
+function at(iso: string): string {
+  return new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', timeZone: shownZone.value })
+}
+function hourOf(iso: string): number {
+  return Number(new Intl.DateTimeFormat('en', { hour: 'numeric', hourCycle: 'h23', timeZone: shownZone.value })
+    .format(new Date(iso)))
+}
 
 // --- days
 function dayLabel(d: string): string {
@@ -80,7 +97,7 @@ const PERIODS = [
 const sections = computed(() => {
   const out: { label: string, icon: string, items: { p: Programme, i: number }[] }[] = []
   programmes.value.forEach((p, i) => {
-    const hour = new Date(p.start).getHours()
+    const hour = hourOf(p.start)
     const period = PERIODS.find(s => hour < s.until)!
     if (out.at(-1)?.label !== period.label) out.push({ label: period.label, icon: period.icon, items: [] })
     out.at(-1)!.items.push({ p, i })
@@ -133,7 +150,7 @@ function minutes(p: Programme): number {
   return Math.round((end(p) - Date.parse(p.start)) / 60_000)
 }
 function until(p: Programme): string {
-  return clock(new Date(end(p)).toISOString())
+  return at(new Date(end(p)).toISOString())
 }
 
 // --- open on now, and a button to come back to it
@@ -210,6 +227,13 @@ const detailOpen = computed({
       </UPopover>
     </div>
 
+    <USwitch
+      v-if="otherZone"
+      v-model="channelTime"
+      size="sm"
+      :label="`Channel time (${timezone})`"
+    />
+
     <UAlert
       v-if="error"
       color="warning"
@@ -249,7 +273,7 @@ const detailOpen = computed({
         <div class="min-w-0 flex-1 space-y-2 p-4">
           <p class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-error">
             <span class="size-2 animate-pulse rounded-full bg-error" />
-            On now · {{ clock(current.start) }} – {{ until(current) }}
+            On now · {{ at(current.start) }} – {{ until(current) }}
           </p>
           <p class="text-lg font-semibold text-highlighted">
             {{ current.title }}
@@ -270,7 +294,7 @@ const detailOpen = computed({
             v-if="next"
             class="truncate text-sm text-muted"
           >
-            Next · {{ clock(next.start) }} · <span class="text-default">{{ next.title }}</span>
+            Next · {{ at(next.start) }} · <span class="text-default">{{ next.title }}</span>
           </p>
         </div>
       </div>
@@ -302,7 +326,7 @@ const detailOpen = computed({
               ]"
               @click="selected = p"
             >
-              <span class="w-14 shrink-0 font-mono text-sm tabular-nums text-muted">{{ clock(p.start) }}</span>
+              <span class="w-14 shrink-0 font-mono text-sm tabular-nums text-muted">{{ at(p.start) }}</span>
               <img
                 v-if="image(p)"
                 :src="image(p)"
@@ -354,9 +378,14 @@ const detailOpen = computed({
         </ul>
       </section>
       <p class="text-xs text-dimmed">
-        Times in your time zone<template v-if="zone">
-          ({{ zone }})
-        </template>.
+        <template v-if="channelTime">
+          Times in the channel's time zone ({{ timezone }}).
+        </template>
+        <template v-else>
+          Times in your time zone<template v-if="zone">
+            ({{ zone }})
+          </template>.
+        </template>
         <template v-if="derived">
           Guide of <ULink
             :to="channelPage(derived.from)"
@@ -390,7 +419,7 @@ const detailOpen = computed({
       v-if="detailUsed"
       v-model:open="detailOpen"
       :title="selected?.title"
-      :description="selected ? `${dayLabel(day)} · ${clock(selected.start)} – ${until(selected)} · ${minutes(selected)} min` : undefined"
+      :description="selected ? `${dayLabel(day)} · ${at(selected.start)} – ${until(selected)} · ${minutes(selected)} min` : undefined"
     >
       <template #body>
         <div

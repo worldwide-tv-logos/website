@@ -14,8 +14,8 @@ Cloudflare R2 (https://cdn.worldwide-tv.dev/).
 | Page | What |
 |---|---|
 | `/` | home: search, logo wall, figures |
-| `/countries`, `/countries/<cc>` | the countries; the channels of one (side panel `?channel=<id>`) and its files to download |
-| `/channels/<id>` | a channel or an edition: logos, IDs, editions, TV guide day by day (now and next) |
+| `/countries`, `/countries/<cc>` | the countries; the channels of one, filtered by category (`?cat=sports,news`, names in the country's language: the first of its `languages` that `categories.json` names, else English; a channel without a category is under none, still in All), side panel `?channel=<id>`, and its files to download |
+| `/channels/<id>` | a channel or an edition: logos, IDs, category, time zone, editions, TV guide day by day (now and next) in the visitor's time zone or the channel's (`?time=channel`) |
 | `/status` | freshness of the registry and of the last pass of the guides, source by source |
 | `/docs/**` | documentation (`content/`, Nuxt Content) |
 | `/sitemap.xml`, `/robots.txt` | for search engines |
@@ -25,7 +25,8 @@ Cloudflare R2 (https://cdn.worldwide-tv.dev/).
 | Route | What |
 |---|---|
 | `/api/channels?q=&country=&limit=` | channels by name, our ID, an iptv-org ID or a guide ID |
-| `/api/channels/<id>` | a channel (or the channel of an edition) with the days of its guide |
+| `/api/channels/<id>` | a channel (or the channel of an edition) with the days of its guide, its `category` (`{id, label}`, named in the country's language) and `timezone` (the edition's, else the channel's) |
+| `/api/countries/<cc>` | the channels of a country, light (what its page shows), and the `categories` they have, named in its language |
 | `/api/channels/<id>/programmes?date=YYYY-MM-DD` | its programmes for one UTC day (today by default) |
 | `/api/lookup?guide=<guide id>&source=` | our channel for a TV guide's channel ID (epg `mapping.json`) |
 | `/api/guides` | the countries with a guide, their days and the file address templates |
@@ -45,6 +46,7 @@ is visible within about an hour; heavy files (logos, guides) are never served by
 ```bash
 npm install
 npm run dev          # http://localhost:3000
+npm test             # unit tests (node --test tests/)
 npm run typecheck
 npm run build
 node scripts/contract.mjs    # the published files still have the fields the website reads

@@ -1,4 +1,4 @@
-import type { Channel, CountryData, Derived, Feed, GuideIndex, SearchRow } from '#shared/types'
+import type { CategoriesFile, Channel, CountryData, Derived, Feed, GuideIndex, SearchRow } from '#shared/types'
 
 // Files published by database and epg, kept in memory for a while per server instance (the API answers and the
 // pages are cached too, see routeRules).
@@ -54,3 +54,10 @@ export function guideIndex(): Promise<GuideIndex> {
 
 export const ID = /^ch_[0-9a-z]{6,20}$/
 export const DATE = /^\d{4}-\d{2}-\d{2}$/
+
+/** The categories, in display order, named in the first of these languages that has a name (else English); none
+ *  when categories.json cannot be read (the pages then show no category). */
+export async function categoriesFor(languages?: readonly string[] | null): Promise<CategoryName[]> {
+  const file = await registryFile<CategoriesFile>('categories.json', 60).catch(() => null)
+  return categoryNames(file?.categories ?? [], languages)
+}

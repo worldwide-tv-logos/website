@@ -58,14 +58,16 @@ function guideOf(c: ChannelRow) {
 const onAir = computed(() => (data.value?.channels ?? []).filter(c => !c.closed))
 const withLogo = computed(() => onAir.value.filter(c => c.logos).length)
 const share = computed(() => onAir.value.length ? Math.round(100 * withLogo.value / onAir.value.length) : 0)
-const allCategories = computed(() => [...new Set((data.value?.channels ?? []).flatMap(c => c.categories ?? []))].sort())
+// the categories of its channels, named in its language (a channel without one is under none of them)
+const allCategories = computed(() => data.value?.categories ?? [])
+const categoryName = computed(() => Object.fromEntries(allCategories.value.map(c => [c.id, c.label])))
 
 const list = computed(() => {
   const f = fold(filter.value)
   return (data.value?.channels ?? []).filter(c => (closed.value || !c.closed || c.logos)
     && (mode.value === 'all' || (mode.value === 'logo' ? c.logos
       : mode.value === 'guide' ? guideOf(c) : !c.logos))
-    && (!categories.value.length || (c.categories ?? []).some(x => categories.value.includes(x)))
+    && (!categories.value.length || (!!c.category && categories.value.includes(c.category)))
     && (!f || fold(c.name).includes(f) || c.id.toLowerCase().includes(f) || (c.alt_names || []).some(a => fold(a).includes(f))))
     .sort((a, b) => Number(b.logos > 0) - Number(a.logos > 0)) // stable: by name within each group
 })
@@ -196,8 +198,10 @@ function step(by: number) {
               <template #body>
                 <div class="space-y-4 pb-4">
                   <USelectMenu
+                    v-if="allCategories.length"
                     v-model="categories"
                     :items="allCategories"
+                    value-key="id"
                     multiple
                     placeholder="Categories"
                     icon="i-lucide-tags"
@@ -212,8 +216,10 @@ function step(by: number) {
             </UDrawer>
             </div>
             <USelectMenu
+              v-if="allCategories.length"
               v-model="categories"
               :items="allCategories"
+              value-key="id"
               multiple
               placeholder="Categories"
               icon="i-lucide-tags"
@@ -298,6 +304,7 @@ function step(by: number) {
       v-model:open="panelOpen"
       :channel="selected"
       :country="name"
+      :category="selected?.category ? categoryName[selected.category] : undefined"
       :on-air="selectedRow ? guideOf(selectedRow) : undefined"
       :has-previous="selectedIndex > 0"
       :has-next="selectedIndex >= 0 && selectedIndex < list.length - 1"

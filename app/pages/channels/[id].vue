@@ -106,11 +106,18 @@ const editions = computed(() => ch.value.feeds
             </div>
             <div class="flex flex-wrap gap-1.5">
               <UBadge
-                v-for="c in ch.categories || []"
-                :key="c"
-                :label="c"
+                v-if="answer.category"
+                :label="answer.category.label"
+                icon="i-lucide-tag"
                 color="neutral"
                 variant="subtle"
+              />
+              <UBadge
+                v-if="answer.timezone"
+                :label="answer.timezone"
+                icon="i-lucide-globe-2"
+                color="neutral"
+                variant="outline"
               />
               <UBadge
                 v-if="ch.launched"
@@ -196,6 +203,7 @@ const editions = computed(() => ch.value.feeds
               :days="answer.guide.days"
               :source="answer.guide.source"
               :derived="answer.guide.derived"
+              :timezone="answer.timezone"
             />
             <UAlert
               v-else
