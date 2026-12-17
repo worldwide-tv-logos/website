@@ -17,7 +17,12 @@ const types = (obj, fields, where) => {
 
 async function get(url, json = true) {
   const r = await fetch(url, { signal: AbortSignal.timeout(120_000) })
-  if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`)
+  if (!r.ok) {
+    // the start of the body and the Cloudflare ray tell who answered: an error page of Cloudflare says
+    // "error code: <n>" (1102: the Worker went over its CPU or memory limit), one of the website is JSON
+    const body = (await r.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 200)
+    throw new Error(`${url}: HTTP ${r.status} (cf-ray ${r.headers.get('cf-ray') ?? '-'}) ${body}`)
+  }
   return json ? r.json() : r.text()
 }
 
